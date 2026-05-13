@@ -65,7 +65,7 @@ async function handleDecline(id: string) {
               {{ inv.inviterFirstName }} {{ inv.inviterLastName }}
             </p>
             <p class="text-xs text-muted-foreground">
-              {{ inv.dormitoryName }} · {{ inv.roomSizePreference }}-bed
+              {{ inv.dormitoryName }}
             </p>
           </div>
           <Button

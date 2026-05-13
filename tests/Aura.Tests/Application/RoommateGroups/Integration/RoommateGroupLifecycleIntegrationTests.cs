@@ -106,7 +106,7 @@ public class RoommateGroupLifecycleIntegrationTests : IAsyncLifetime
         {
             scope.ServiceProvider.GetRequiredService<ICurrentUserService>().GetCurrentUserId().Returns(userA);
             groupId = await scope.ServiceProvider.GetRequiredService<ISender>()
-                .Send(new CreateRoommateGroupCommand(RoomSizePreference.TwoBed));
+                .Send(new CreateRoommateGroupCommand());
         }
 
         // A invites B

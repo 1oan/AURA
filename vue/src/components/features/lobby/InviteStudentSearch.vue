@@ -13,7 +13,7 @@ interface Props {
   groupId: string
   periodId: string
   currentMemberCount: number
-  roomSize: number
+  maxMembers: number
 }
 
 const props = defineProps<Props>()
@@ -61,7 +61,7 @@ async function handleInvite(userId: string) {
 </script>
 
 <template>
-  <Card v-if="currentMemberCount < roomSize" class="overflow-hidden">
+  <Card v-if="currentMemberCount < maxMembers" class="overflow-hidden">
     <CardHeader class="p-4 pb-3">
       <CardTitle class="font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
         Invite a classmate

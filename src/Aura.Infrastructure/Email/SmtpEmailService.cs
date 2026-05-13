@@ -110,13 +110,12 @@ public class SmtpEmailService(
 
     public Task SendGroupInvitationAsync(
         string toEmail, string firstName, string inviterFirstName,
-        string dormitoryName, int roomSizePreference, CancellationToken cancellationToken)
+        string dormitoryName, CancellationToken cancellationToken)
     {
         var subject = $"{inviterFirstName} invited you to a roommate group";
         var body = BuildHtml(firstName,
             $@"<p><strong>{WebUtility.HtmlEncode(inviterFirstName)}</strong> invited you to join a roommate group
-                  in <strong>{WebUtility.HtmlEncode(dormitoryName)}</strong>
-                  ({roomSizePreference}-bed room).</p>
+                  in <strong>{WebUtility.HtmlEncode(dormitoryName)}</strong>.</p>
                <p>Open the lobby to accept or decline:
                   <a href=""{WebUtility.HtmlEncode(_frontend.BaseUrl)}/lobby"">Open lobby</a></p>");
         return SendEmailAsync(toEmail, subject, body, cancellationToken);

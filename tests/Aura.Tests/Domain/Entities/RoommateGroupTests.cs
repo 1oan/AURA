@@ -12,18 +12,18 @@ public class RoommateGroupTests
     private readonly Guid _dormId = Guid.NewGuid();
     private readonly Guid _leaderId = Guid.NewGuid();
 
-    private RoommateGroup CreateThreeBed() =>
-        RoommateGroup.Create(_periodId, _dormId, _leaderId, RoomSizePreference.ThreeBed);
+    private RoommateGroup CreateGroup(int maxMembers = 3) =>
+        RoommateGroup.Create(_periodId, _dormId, _leaderId, maxMembers);
 
     [Fact]
     public void Create_ValidArgs_ReturnsFormingGroupWithLeaderAsFirstMember()
     {
-        var group = CreateThreeBed();
+        var group = CreateGroup(3);
 
         group.AllocationPeriodId.Should().Be(_periodId);
         group.DormitoryId.Should().Be(_dormId);
         group.LeaderUserId.Should().Be(_leaderId);
-        group.RoomSizePreference.Should().Be(RoomSizePreference.ThreeBed);
+        group.MaxMembers.Should().Be(3);
         group.Status.Should().Be(GroupStatus.Forming);
         group.Members.Should().ContainSingle().Which.UserId.Should().Be(_leaderId);
         group.ExpiresAt.Should().BeCloseTo(DateTime.UtcNow.AddHours(48), TimeSpan.FromSeconds(2));
@@ -35,14 +35,21 @@ public class RoommateGroupTests
     [Fact]
     public void Create_EmptyLeaderId_Throws()
     {
-        var act = () => RoommateGroup.Create(_periodId, _dormId, Guid.Empty, RoomSizePreference.TwoBed);
+        var act = () => RoommateGroup.Create(_periodId, _dormId, Guid.Empty, 2);
         act.Should().Throw<DomainException>();
+    }
+
+    [Fact]
+    public void Create_MaxMembersBelowTwo_Throws()
+    {
+        var act = () => RoommateGroup.Create(_periodId, _dormId, _leaderId, 1);
+        act.Should().Throw<DomainException>().WithMessage("*at least 2*");
     }
 
     [Fact]
     public void AddMember_BelowCapacity_AddsMember()
     {
-        var group = CreateThreeBed();
+        var group = CreateGroup(3);
         var newMember = Guid.NewGuid();
         group.AddMember(newMember);
         group.Members.Should().HaveCount(2);
@@ -52,7 +59,7 @@ public class RoommateGroupTests
     [Fact]
     public void AddMember_AtCapacity_Throws()
     {
-        var group = RoommateGroup.Create(_periodId, _dormId, _leaderId, RoomSizePreference.TwoBed);
+        var group = CreateGroup(2);
         group.AddMember(Guid.NewGuid());
         var act = () => group.AddMember(Guid.NewGuid());
         act.Should().Throw<DomainException>().WithMessage("*capacity*");
@@ -61,8 +68,7 @@ public class RoommateGroupTests
     [Fact]
     public void AddMember_NotForming_Throws()
     {
-        var group = CreateThreeBed();
-        group.AddMember(Guid.NewGuid());
+        var group = CreateGroup(3);
         group.AddMember(Guid.NewGuid());
         group.Lock();
         var act = () => group.AddMember(Guid.NewGuid());
@@ -72,7 +78,7 @@ public class RoommateGroupTests
     [Fact]
     public void AddMember_DuplicateUser_Throws()
     {
-        var group = CreateThreeBed();
+        var group = CreateGroup(3);
         var memberId = Guid.NewGuid();
         group.AddMember(memberId);
         var act = () => group.AddMember(memberId);
@@ -82,7 +88,7 @@ public class RoommateGroupTests
     [Fact]
     public void RemoveMember_NonLeader_Removes()
     {
-        var group = CreateThreeBed();
+        var group = CreateGroup(3);
         var memberId = Guid.NewGuid();
         group.AddMember(memberId);
         group.RemoveMember(memberId);
@@ -93,7 +99,7 @@ public class RoommateGroupTests
     [Fact]
     public void RemoveMember_Leader_Throws()
     {
-        var group = CreateThreeBed();
+        var group = CreateGroup(3);
         var act = () => group.RemoveMember(_leaderId);
         act.Should().Throw<DomainException>().WithMessage("*leader*");
     }
@@ -101,10 +107,9 @@ public class RoommateGroupTests
     [Fact]
     public void RemoveMember_NotForming_Throws()
     {
-        var group = CreateThreeBed();
+        var group = CreateGroup(3);
         var memberId = Guid.NewGuid();
         group.AddMember(memberId);
-        group.AddMember(Guid.NewGuid());
         group.Lock();
 
         var act = () => group.RemoveMember(memberId);
@@ -113,28 +118,9 @@ public class RoommateGroupTests
     }
 
     [Fact]
-    public void ChangeRoomSizePreference_ValidNewPref_Updates()
+    public void Lock_WithTwoMembers_TransitionsAndRaisesEvent()
     {
-        var group = CreateThreeBed();
-        group.ChangeRoomSizePreference(RoomSizePreference.TwoBed);
-        group.RoomSizePreference.Should().Be(RoomSizePreference.TwoBed);
-    }
-
-    [Fact]
-    public void ChangeRoomSizePreference_BelowMemberCount_Throws()
-    {
-        var group = CreateThreeBed();
-        group.AddMember(Guid.NewGuid());
-        group.AddMember(Guid.NewGuid());
-        var act = () => group.ChangeRoomSizePreference(RoomSizePreference.TwoBed);
-        act.Should().Throw<DomainException>().WithMessage("*member*");
-    }
-
-    [Fact]
-    public void Lock_AtCapacity_TransitionsAndRaisesEvent()
-    {
-        var group = CreateThreeBed();
-        group.AddMember(Guid.NewGuid());
+        var group = CreateGroup(3);
         group.AddMember(Guid.NewGuid());
         group.Lock();
         group.Status.Should().Be(GroupStatus.Locked);
@@ -143,18 +129,28 @@ public class RoommateGroupTests
     }
 
     [Fact]
-    public void Lock_BelowCapacity_Throws()
+    public void Lock_WithFullCapacity_TransitionsAndRaisesEvent()
     {
-        var group = CreateThreeBed();
+        var group = CreateGroup(3);
+        group.AddMember(Guid.NewGuid());
+        group.AddMember(Guid.NewGuid());
+        group.Lock();
+        group.Status.Should().Be(GroupStatus.Locked);
+        group.DomainEvents.Should().ContainSingle(e => e is GroupLockedEvent);
+    }
+
+    [Fact]
+    public void Lock_OnlyLeader_Throws()
+    {
+        var group = CreateGroup(3);
         var act = () => group.Lock();
-        act.Should().Throw<DomainException>().WithMessage("*capacity*");
+        act.Should().Throw<DomainException>().WithMessage("*at least 2 members*");
     }
 
     [Fact]
     public void Lock_AlreadyLocked_Throws()
     {
-        var group = CreateThreeBed();
-        group.AddMember(Guid.NewGuid());
+        var group = CreateGroup(3);
         group.AddMember(Guid.NewGuid());
         group.Lock();
         var act = () => group.Lock();
@@ -164,7 +160,7 @@ public class RoommateGroupTests
     [Fact]
     public void Disband_FromForming_Transitions()
     {
-        var group = CreateThreeBed();
+        var group = CreateGroup(3);
         group.Disband();
         group.Status.Should().Be(GroupStatus.Disbanded);
         group.DisbandedAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(2));
@@ -173,8 +169,7 @@ public class RoommateGroupTests
     [Fact]
     public void Disband_FromLocked_Throws()
     {
-        var group = CreateThreeBed();
-        group.AddMember(Guid.NewGuid());
+        var group = CreateGroup(3);
         group.AddMember(Guid.NewGuid());
         group.Lock();
         var act = () => group.Disband();
@@ -184,7 +179,7 @@ public class RoommateGroupTests
     [Fact]
     public void Expire_FromForming_TransitionsAndRaisesEvent()
     {
-        var group = CreateThreeBed();
+        var group = CreateGroup(3);
         group.Expire();
         group.Status.Should().Be(GroupStatus.Expired);
         group.ExpiredAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(2));

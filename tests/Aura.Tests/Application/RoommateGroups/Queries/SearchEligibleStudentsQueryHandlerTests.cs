@@ -76,7 +76,7 @@ public class SearchEligibleStudentsQueryHandlerTests
         candidate.UpdateProfile("Ana", "Maria");
         candidate.SetMatriculationCode("1234");
 
-        var existingGroup = RoommateGroup.Create(_periodId, _dormId, candidateId, RoomSizePreference.TwoBed);
+        var existingGroup = RoommateGroup.Create(_periodId, _dormId, candidateId, 2);
 
         _currentUser.GetCurrentUserId().Returns(_userId);
         _users.FindByIdAsync(_userId, Arg.Any<CancellationToken>()).Returns(caller);

@@ -82,14 +82,15 @@ public class RoomAssignmentService(
             var rooms = await roomRepository.ListByDormitoryAndGenderAsync(group.DormitoryId, gender, cancellationToken);
             var occupancy = await roomAssignmentRepository.GetOccupancyForDormitoryAsync(group.DormitoryId, group.AllocationPeriodId, cancellationToken);
 
-            var prefSize = (int)group.RoomSizePreference;
+            var memberCount = group.Members.Count;
             var empty = rooms
-                .Where(r => r.Capacity == prefSize && (!occupancy.TryGetValue(r.Id, out var c) || c == 0))
-                .OrderBy(r => r.Number)
+                .Where(r => r.Capacity >= memberCount && (!occupancy.TryGetValue(r.Id, out var c) || c == 0))
+                .OrderBy(r => r.Capacity)
+                .ThenBy(r => r.Number)
                 .FirstOrDefault();
 
             if (empty is null)
-                throw new DomainException($"No empty room of size {prefSize} available in the dormitory.");
+                throw new DomainException("No empty room with sufficient capacity available in the dormitory.");
 
             targetRoom = empty;
             targetRoomId = empty.Id;

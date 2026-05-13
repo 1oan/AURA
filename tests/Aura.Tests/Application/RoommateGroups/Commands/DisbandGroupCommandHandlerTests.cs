@@ -25,7 +25,7 @@ public class DisbandGroupCommandHandlerTests
 
     private RoommateGroup CreateGroup()
     {
-        var group = RoommateGroup.Create(_periodId, _dormId, _leaderId, RoomSizePreference.ThreeBed);
+        var group = RoommateGroup.Create(_periodId, _dormId, _leaderId, 3);
         group.SetPrivateProperty("Id", _groupId);
         return group;
     }
@@ -68,7 +68,7 @@ public class DisbandGroupCommandHandlerTests
     [Fact]
     public async Task Handle_GroupNotForming_Throws()
     {
-        var group = RoommateGroup.Create(_periodId, _dormId, _leaderId, RoomSizePreference.TwoBed);
+        var group = RoommateGroup.Create(_periodId, _dormId, _leaderId, 2);
         group.SetPrivateProperty("Id", _groupId);
         group.AddMember(Guid.NewGuid());
         group.Lock();

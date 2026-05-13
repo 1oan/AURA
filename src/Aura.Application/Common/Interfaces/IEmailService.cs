@@ -22,7 +22,7 @@ public interface IEmailService
 
     Task SendGroupInvitationAsync(
         string toEmail, string firstName, string inviterFirstName,
-        string dormitoryName, int roomSizePreference,
+        string dormitoryName,
         CancellationToken cancellationToken);
 
     Task SendGroupLockedAsync(

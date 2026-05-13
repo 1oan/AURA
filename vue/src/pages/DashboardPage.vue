@@ -243,6 +243,10 @@ function placementLocation(dormName: string, campusName: string) {
     : `${dormName} in ${campusName}`
 }
 
+function maskCode(code: string) {
+  return '•'.repeat(Math.max(0, code.length - 2)) + code.slice(-2)
+}
+
 const allocationCopy = computed(() => {
   const a = myAllocation.value
   if (!a) return ''
@@ -506,7 +510,7 @@ const myAllocationCardClass = computed(() => {
                 </div>
                 <div class="space-y-1">
                   <p class="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Matriculation Code</p>
-                  <p class="text-sm font-mono">{{ eligibility.matriculationCode }}</p>
+                  <p class="text-sm font-mono">{{ maskCode(eligibility.matriculationCode) }}</p>
                 </div>
               </div>
             </CardContent>
@@ -653,7 +657,7 @@ const myAllocationCardClass = computed(() => {
                         <p class="mt-1 text-sm">
                           <span class="font-mono tabular-nums font-semibold">{{ myGroup.members.length }}</span>
                           of
-                          <span class="font-mono tabular-nums">{{ myGroup.roomSizePreference }}</span>
+                          <span class="font-mono tabular-nums">{{ myGroup.maxMembers }}</span>
                           members joined
                         </p>
                       </div>
@@ -724,7 +728,7 @@ const myAllocationCardClass = computed(() => {
 
               <!-- Already has code -->
               <p v-else class="mb-4 text-xs text-muted-foreground">
-                Using matriculation code: <span class="font-mono font-medium text-foreground">{{ authStore.user.matriculationCode }}</span>
+                Using matriculation code: <span class="font-mono font-medium text-foreground">{{ maskCode(authStore.user.matriculationCode) }}</span>
               </p>
 
               <p v-if="participateError" role="alert" class="mb-3 text-xs text-destructive">{{ participateError }}</p>

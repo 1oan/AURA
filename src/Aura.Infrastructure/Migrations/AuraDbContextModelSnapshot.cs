@@ -57,7 +57,7 @@ namespace Aura.Infrastructure.Migrations
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("AllocationPeriods");
+                    b.ToTable("AllocationPeriods", (string)null);
                 });
 
             modelBuilder.Entity("Aura.Domain.Entities.Campus", b =>
@@ -77,7 +77,7 @@ namespace Aura.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Campuses");
+                    b.ToTable("Campuses", (string)null);
                 });
 
             modelBuilder.Entity("Aura.Domain.Entities.DormAllocation", b =>
@@ -128,7 +128,7 @@ namespace Aura.Infrastructure.Migrations
                         .HasDatabaseName("IX_DormAllocation_ActiveOnePerUserPeriod")
                         .HasFilter("\"Status\" IN ('Pending', 'Accepted')");
 
-                    b.ToTable("DormAllocations");
+                    b.ToTable("DormAllocations", (string)null);
                 });
 
             modelBuilder.Entity("Aura.Domain.Entities.DormPreference", b =>
@@ -164,7 +164,7 @@ namespace Aura.Infrastructure.Migrations
                     b.HasIndex("UserId", "AllocationPeriodId", "Rank")
                         .IsUnique();
 
-                    b.ToTable("DormPreferences");
+                    b.ToTable("DormPreferences", (string)null);
                 });
 
             modelBuilder.Entity("Aura.Domain.Entities.Dormitory", b =>
@@ -185,7 +185,7 @@ namespace Aura.Infrastructure.Migrations
 
                     b.HasIndex("CampusId");
 
-                    b.ToTable("Dormitories");
+                    b.ToTable("Dormitories", (string)null);
                 });
 
             modelBuilder.Entity("Aura.Domain.Entities.EmailConfirmationCode", b =>
@@ -217,7 +217,7 @@ namespace Aura.Infrastructure.Migrations
 
                     b.HasIndex("UserId", "Code");
 
-                    b.ToTable("EmailConfirmationCodes");
+                    b.ToTable("EmailConfirmationCodes", (string)null);
                 });
 
             modelBuilder.Entity("Aura.Domain.Entities.Faculty", b =>
@@ -244,7 +244,7 @@ namespace Aura.Infrastructure.Migrations
                     b.HasIndex("Name")
                         .IsUnique();
 
-                    b.ToTable("Faculties");
+                    b.ToTable("Faculties", (string)null);
                 });
 
             modelBuilder.Entity("Aura.Domain.Entities.FacultyRoomAllocation", b =>
@@ -271,7 +271,7 @@ namespace Aura.Infrastructure.Migrations
                     b.HasIndex("RoomId", "AllocationPeriodId")
                         .IsUnique();
 
-                    b.ToTable("FacultyRoomAllocations");
+                    b.ToTable("FacultyRoomAllocations", (string)null);
                 });
 
             modelBuilder.Entity("Aura.Domain.Entities.GroupInvitation", b =>
@@ -701,7 +701,7 @@ namespace Aura.Infrastructure.Migrations
                     b.HasIndex("DormitoryId", "Number")
                         .IsUnique();
 
-                    b.ToTable("Rooms");
+                    b.ToTable("Rooms", (string)null);
                 });
 
             modelBuilder.Entity("Aura.Domain.Entities.RoomAssignment", b =>
@@ -738,7 +738,7 @@ namespace Aura.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("IX_RoomAssignments_UserId_AllocationPeriodId");
 
-                    b.ToTable("RoomAssignments");
+                    b.ToTable("RoomAssignments", (string)null);
                 });
 
             modelBuilder.Entity("Aura.Domain.Entities.RoommateGroup", b =>
@@ -774,7 +774,7 @@ namespace Aura.Infrastructure.Migrations
                     b.Property<DateTime?>("LockedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("RoomSizePreference")
+                    b.Property<int>("MaxMembers")
                         .HasColumnType("integer");
 
                     b.Property<int>("Status")
@@ -1002,7 +1002,7 @@ namespace Aura.Infrastructure.Migrations
                         .IsUnique()
                         .HasFilter("\"UserId\" IS NOT NULL");
 
-                    b.ToTable("StudentRecords");
+                    b.ToTable("StudentRecords", (string)null);
                 });
 
             modelBuilder.Entity("Aura.Domain.Entities.UpgradeRequest", b =>
@@ -1032,7 +1032,7 @@ namespace Aura.Infrastructure.Migrations
                         .HasDatabaseName("IX_UpgradeRequest_OneActivePerUserPeriod")
                         .HasFilter("\"IsActive\" = true");
 
-                    b.ToTable("UpgradeRequests");
+                    b.ToTable("UpgradeRequests", (string)null);
                 });
 
             modelBuilder.Entity("Aura.Domain.Entities.UpgradeRequestTarget", b =>
@@ -1060,7 +1060,7 @@ namespace Aura.Infrastructure.Migrations
                     b.HasIndex("UpgradeRequestId", "Rank")
                         .IsUnique();
 
-                    b.ToTable("UpgradeRequestTargets");
+                    b.ToTable("UpgradeRequestTargets", (string)null);
                 });
 
             modelBuilder.Entity("Aura.Domain.Entities.User", b =>
@@ -1124,7 +1124,7 @@ namespace Aura.Infrastructure.Migrations
                         .IsUnique()
                         .HasFilter("\"MatriculationCode\" IS NOT NULL");
 
-                    b.ToTable("Users");
+                    b.ToTable("Users", (string)null);
                 });
 
             modelBuilder.Entity("Aura.Domain.Entities.DormAllocation", b =>

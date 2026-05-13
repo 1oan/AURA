@@ -15,13 +15,14 @@ public class CreateRoommateGroupCommandHandlerTests
     private readonly IRoommateGroupRepository _groups = Substitute.For<IRoommateGroupRepository>();
     private readonly IDormAllocationRepository _allocations = Substitute.For<IDormAllocationRepository>();
     private readonly IAllocationPeriodRepository _periods = Substitute.For<IAllocationPeriodRepository>();
+    private readonly IRoomRepository _rooms = Substitute.For<IRoomRepository>();
 
     private readonly Guid _userId = Guid.NewGuid();
     private readonly Guid _periodId = Guid.NewGuid();
     private readonly Guid _dormId = Guid.NewGuid();
 
     private CreateRoommateGroupCommandHandler CreateHandler() =>
-        new(_currentUser, _groups, _allocations, _periods);
+        new(_currentUser, _groups, _allocations, _periods, _rooms);
 
     private AllocationPeriod CreateAllocatingPeriod()
     {
@@ -43,16 +44,16 @@ public class CreateRoommateGroupCommandHandlerTests
         _periods.GetActiveAsync(Arg.Any<CancellationToken>()).Returns(new List<AllocationPeriod> { period });
         _allocations.FindActiveByUserAndPeriodAsync(_userId, _periodId, Arg.Any<CancellationToken>()).Returns(allocation);
         _groups.FindActiveByUserAndPeriodAsync(_userId, _periodId, Arg.Any<CancellationToken>()).Returns((RoommateGroup?)null);
+        _rooms.GetMaxCapacityAsync(_dormId, Arg.Any<CancellationToken>()).Returns(3);
 
-        var result = await CreateHandler().Handle(
-            new CreateRoommateGroupCommand(RoomSizePreference.ThreeBed), CancellationToken.None);
+        var result = await CreateHandler().Handle(new CreateRoommateGroupCommand(), CancellationToken.None);
 
         await _groups.Received(1).AddAsync(
             Arg.Is<RoommateGroup>(g =>
                 g.LeaderUserId == _userId
                 && g.DormitoryId == _dormId
                 && g.AllocationPeriodId == _periodId
-                && g.RoomSizePreference == RoomSizePreference.ThreeBed),
+                && g.MaxMembers == 3),
             Arg.Any<CancellationToken>());
         await _groups.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
         result.Should().NotBe(Guid.Empty);
@@ -67,8 +68,7 @@ public class CreateRoommateGroupCommandHandlerTests
         _periods.GetActiveAsync(Arg.Any<CancellationToken>()).Returns(new List<AllocationPeriod> { period });
         _allocations.FindActiveByUserAndPeriodAsync(_userId, _periodId, Arg.Any<CancellationToken>()).Returns((DormAllocation?)null);
 
-        var act = async () => await CreateHandler().Handle(
-            new CreateRoommateGroupCommand(RoomSizePreference.TwoBed), CancellationToken.None);
+        var act = async () => await CreateHandler().Handle(new CreateRoommateGroupCommand(), CancellationToken.None);
 
         await act.Should().ThrowAsync<DomainException>().WithMessage("*accepted*");
     }
@@ -79,15 +79,14 @@ public class CreateRoommateGroupCommandHandlerTests
         var period = CreateAllocatingPeriod();
         var allocation = DormAllocation.Create(_userId, _dormId, _periodId, 1);
         allocation.Accept();
-        var existing = RoommateGroup.Create(_periodId, _dormId, _userId, RoomSizePreference.TwoBed);
+        var existing = RoommateGroup.Create(_periodId, _dormId, _userId, 3);
 
         _currentUser.GetCurrentUserId().Returns(_userId);
         _periods.GetActiveAsync(Arg.Any<CancellationToken>()).Returns(new List<AllocationPeriod> { period });
         _allocations.FindActiveByUserAndPeriodAsync(_userId, _periodId, Arg.Any<CancellationToken>()).Returns(allocation);
         _groups.FindActiveByUserAndPeriodAsync(_userId, _periodId, Arg.Any<CancellationToken>()).Returns(existing);
 
-        var act = async () => await CreateHandler().Handle(
-            new CreateRoommateGroupCommand(RoomSizePreference.TwoBed), CancellationToken.None);
+        var act = async () => await CreateHandler().Handle(new CreateRoommateGroupCommand(), CancellationToken.None);
 
         await act.Should().ThrowAsync<DomainException>().WithMessage("*already*");
     }

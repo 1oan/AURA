@@ -25,9 +25,9 @@ public class LockGroupCommandHandlerTests
     private LockGroupCommandHandler CreateHandler() =>
         new(_currentUser, _groups, _publisher);
 
-    private RoommateGroup CreateGroup(RoomSizePreference pref, params Guid[] additionalMembers)
+    private RoommateGroup CreateGroup(int maxMembers, params Guid[] additionalMembers)
     {
-        var group = RoommateGroup.Create(_periodId, _dormId, _leaderId, pref);
+        var group = RoommateGroup.Create(_periodId, _dormId, _leaderId, maxMembers);
         group.SetPrivateProperty("Id", _groupId);
         foreach (var member in additionalMembers)
             group.AddMember(member);
@@ -37,7 +37,7 @@ public class LockGroupCommandHandlerTests
     [Fact]
     public async Task Handle_HappyPath_LocksAndPublishesEvent()
     {
-        var group = CreateGroup(RoomSizePreference.TwoBed, Guid.NewGuid());
+        var group = CreateGroup(2, Guid.NewGuid());
         _currentUser.GetCurrentUserId().Returns(_leaderId);
         _groups.FindByIdAsync(_groupId, Arg.Any<CancellationToken>()).Returns(group);
 
@@ -54,7 +54,7 @@ public class LockGroupCommandHandlerTests
     [Fact]
     public async Task Handle_NotLeader_Throws()
     {
-        var group = CreateGroup(RoomSizePreference.TwoBed, Guid.NewGuid());
+        var group = CreateGroup(2, Guid.NewGuid());
         _currentUser.GetCurrentUserId().Returns(Guid.NewGuid());
         _groups.FindByIdAsync(_groupId, Arg.Any<CancellationToken>()).Returns(group);
 
@@ -65,15 +65,15 @@ public class LockGroupCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_BelowCapacity_Throws()
+    public async Task Handle_OnlyLeader_Throws()
     {
-        var group = CreateGroup(RoomSizePreference.ThreeBed, Guid.NewGuid());
+        var group = CreateGroup(3);
         _currentUser.GetCurrentUserId().Returns(_leaderId);
         _groups.FindByIdAsync(_groupId, Arg.Any<CancellationToken>()).Returns(group);
 
         var act = async () => await CreateHandler().Handle(
             new LockGroupCommand(_groupId), CancellationToken.None);
 
-        await act.Should().ThrowAsync<DomainException>().WithMessage("*capacity*");
+        await act.Should().ThrowAsync<DomainException>().WithMessage("*at least 2 members*");
     }
 }

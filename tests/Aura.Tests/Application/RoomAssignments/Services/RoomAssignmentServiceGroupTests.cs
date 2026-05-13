@@ -21,7 +21,7 @@ public class RoomAssignmentServiceGroupTests
         var anchorRoom = Room.Create("101", dormId, floor: 1, capacity: 2, gender: Gender.Female);
         var leaderAssignment = RoomAssignment.Create(leader, anchorRoom.Id, periodId);
 
-        var group = RoommateGroup.Create(periodId, dormId, leader, RoomSizePreference.TwoBed);
+        var group = RoommateGroup.Create(periodId, dormId, leader, 2);
         group.SetAnchor(anchorRoom.Id);
         group.AddMember(member2);
         group.Lock();
@@ -54,7 +54,7 @@ public class RoomAssignmentServiceGroupTests
         var leaderAssignment = RoomAssignment.Create(leader, anchorRoom.Id, periodId);
         var strangerAssignment = RoomAssignment.Create(stranger, anchorRoom.Id, periodId);
 
-        var group = RoommateGroup.Create(periodId, dormId, leader, RoomSizePreference.ThreeBed);
+        var group = RoommateGroup.Create(periodId, dormId, leader, 3);
         group.SetAnchor(anchorRoom.Id);
         group.AddMember(member2);
         group.AddMember(Guid.NewGuid());
@@ -82,7 +82,7 @@ public class RoomAssignmentServiceGroupTests
         var emptyRoom = Room.Create("205", dormId, floor: 2, capacity: 2, gender: Gender.Female);
         var partialRoom = Room.Create("101", dormId, floor: 1, capacity: 2, gender: Gender.Female);
 
-        var group = RoommateGroup.Create(periodId, dormId, leader, RoomSizePreference.TwoBed);
+        var group = RoommateGroup.Create(periodId, dormId, leader, 2);
         group.AddMember(member2);
         group.Lock();
 
@@ -106,13 +106,47 @@ public class RoomAssignmentServiceGroupTests
     }
 
     [Fact]
+    public async Task PlaceGroupAsync_AnchorNull_TwoMembersInThreeBedDorm_PlacesBoth()
+    {
+        var dormId = Guid.NewGuid();
+        var periodId = Guid.NewGuid();
+        var leader = Guid.NewGuid();
+        var member2 = Guid.NewGuid();
+
+        var threeBedRoom = Room.Create("301", dormId, floor: 3, capacity: 3, gender: Gender.Female);
+
+        // 2-member group that prefers a 3-bed room (dorm only has 3-bed rooms)
+        var group = RoommateGroup.Create(periodId, dormId, leader, 3);
+        group.AddMember(member2);
+        group.Lock();
+
+        var leaderUser = User.Create("leader@uaic.ro", "h");
+        var (service, deps) = BuildService();
+        deps.GroupRepo.FindByIdAsync(group.Id, Arg.Any<CancellationToken>()).Returns(group);
+        deps.UserRepo.FindByIdAsync(leader, Arg.Any<CancellationToken>()).Returns(leaderUser);
+        deps.RoomRepo.ListByDormitoryAndGenderAsync(dormId, Arg.Any<Gender>(), Arg.Any<CancellationToken>())
+            .Returns(new List<Room> { threeBedRoom });
+        deps.AssignmentRepo.GetOccupancyForDormitoryAsync(dormId, periodId, Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<Guid, int>());
+        deps.AssignmentRepo.FindByUserAndPeriodAsync(leader, periodId, Arg.Any<CancellationToken>())
+            .Returns((RoomAssignment?)null);
+        deps.AssignmentRepo.FindByUserAndPeriodAsync(member2, periodId, Arg.Any<CancellationToken>())
+            .Returns((RoomAssignment?)null);
+
+        var result = await service.PlaceGroupAsync(group.Id, CancellationToken.None);
+
+        result.Should().HaveCount(2);
+        result.Should().AllSatisfy(a => a.RoomId.Should().Be(threeBedRoom.Id));
+    }
+
+    [Fact]
     public async Task PlaceGroupAsync_AnchorNull_NoEmptyRoomOfSize_Throws()
     {
         var dormId = Guid.NewGuid();
         var periodId = Guid.NewGuid();
         var leader = Guid.NewGuid();
 
-        var group = RoommateGroup.Create(periodId, dormId, leader, RoomSizePreference.ThreeBed);
+        var group = RoommateGroup.Create(periodId, dormId, leader, 3);
         group.AddMember(Guid.NewGuid());
         group.AddMember(Guid.NewGuid());
         group.Lock();
@@ -130,7 +164,7 @@ public class RoomAssignmentServiceGroupTests
 
         var act = async () => await service.PlaceGroupAsync(group.Id, CancellationToken.None);
 
-        await act.Should().ThrowAsync<DomainException>().WithMessage("*No empty room*");
+        await act.Should().ThrowAsync<DomainException>().WithMessage("*sufficient capacity*");
     }
 
     private record TestDeps(

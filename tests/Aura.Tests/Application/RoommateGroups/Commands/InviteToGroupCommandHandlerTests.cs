@@ -30,9 +30,9 @@ public class InviteToGroupCommandHandlerTests
     private InviteToGroupCommandHandler CreateHandler() =>
         new(_currentUser, _groups, _invitations, _allocations, _users, _publisher);
 
-    private RoommateGroup CreateGroup(RoomSizePreference pref = RoomSizePreference.ThreeBed)
+    private RoommateGroup CreateGroup(int maxMembers = 3)
     {
-        var group = RoommateGroup.Create(_periodId, _dormId, _leaderId, pref);
+        var group = RoommateGroup.Create(_periodId, _dormId, _leaderId, maxMembers);
         group.SetPrivateProperty("Id", _groupId);
         return group;
     }
@@ -103,7 +103,7 @@ public class InviteToGroupCommandHandlerTests
     public async Task Handle_GroupNotForming_Throws()
     {
         SetupHappyPath();
-        var group = CreateGroup(RoomSizePreference.TwoBed);
+        var group = CreateGroup(2);
         group.AddMember(Guid.NewGuid());
         group.Lock();
         _groups.FindByIdAsync(_groupId, Arg.Any<CancellationToken>()).Returns(group);
@@ -118,7 +118,7 @@ public class InviteToGroupCommandHandlerTests
     public async Task Handle_GroupAtCapacity_Throws()
     {
         SetupHappyPath();
-        var group = CreateGroup(RoomSizePreference.TwoBed);
+        var group = CreateGroup(2);
         group.AddMember(Guid.NewGuid());
         _groups.FindByIdAsync(_groupId, Arg.Any<CancellationToken>()).Returns(group);
 

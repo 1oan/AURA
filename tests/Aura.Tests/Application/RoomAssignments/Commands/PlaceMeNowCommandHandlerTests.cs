@@ -38,7 +38,7 @@ public class PlaceMeNowCommandHandlerTests
     public async Task Handle_FormingMemberInGroup_ThrowsDomainException()
     {
         var leaderId = Guid.NewGuid();
-        var group = RoommateGroup.Create(Guid.NewGuid(), Guid.NewGuid(), leaderId, RoomSizePreference.TwoBed);
+        var group = RoommateGroup.Create(Guid.NewGuid(), Guid.NewGuid(), leaderId, 2);
 
         _currentUser.GetCurrentUserId().Returns(_userId);
         _groupRepository.GetActiveGroupForUserAsync(_userId, Arg.Any<CancellationToken>())
@@ -52,7 +52,7 @@ public class PlaceMeNowCommandHandlerTests
     [Fact]
     public async Task Handle_FormingLeaderInGroup_ThrowsDomainException()
     {
-        var group = RoommateGroup.Create(Guid.NewGuid(), Guid.NewGuid(), _userId, RoomSizePreference.TwoBed);
+        var group = RoommateGroup.Create(Guid.NewGuid(), Guid.NewGuid(), _userId, 2);
 
         _currentUser.GetCurrentUserId().Returns(_userId);
         _groupRepository.GetActiveGroupForUserAsync(_userId, Arg.Any<CancellationToken>())

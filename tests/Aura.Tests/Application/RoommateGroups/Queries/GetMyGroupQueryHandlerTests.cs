@@ -60,7 +60,7 @@ public class GetMyGroupQueryHandlerTests
     public async Task Handle_ActiveGroup_ReturnsMappedDto()
     {
         var period = CreateActivePeriod();
-        var group = RoommateGroup.Create(_periodId, _dormId, _userId, RoomSizePreference.TwoBed);
+        var group = RoommateGroup.Create(_periodId, _dormId, _userId, 2);
         group.SetPrivateProperty("Id", Guid.NewGuid());
 
         var campusId = Guid.NewGuid();

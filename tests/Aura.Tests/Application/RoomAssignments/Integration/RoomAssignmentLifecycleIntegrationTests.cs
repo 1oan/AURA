@@ -167,7 +167,7 @@ public class RoomAssignmentLifecycleIntegrationTests : IAsyncLifetime
         {
             scope.ServiceProvider.GetRequiredService<ICurrentUserService>().GetCurrentUserId().Returns(userA);
             groupId = await scope.ServiceProvider.GetRequiredService<ISender>()
-                .Send(new CreateRoommateGroupCommand(RoomSizePreference.TwoBed));
+                .Send(new CreateRoommateGroupCommand());
         }
 
         await using (var scope = _sp.CreateAsyncScope())

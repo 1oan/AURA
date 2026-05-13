@@ -4,7 +4,6 @@ public record InvitationDto(
     Guid Id,
     Guid GroupId,
     string DormitoryName,
-    int RoomSizePreference,
     Guid InviterUserId,
     string InviterFirstName,
     string InviterLastName,

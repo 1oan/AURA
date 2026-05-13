@@ -7,5 +7,5 @@ public record GroupLockedEvent(
     Guid AllocationPeriodId,
     Guid DormitoryId,
     Guid LeaderUserId,
-    int RoomSizePreference,
+    int MemberCount,
     Guid[] MemberUserIds) : INotification;

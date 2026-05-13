@@ -110,7 +110,7 @@ onMounted(async () => {
                 :group-id="myGroup.id"
                 :period-id="myGroup.allocationPeriodId"
                 :current-member-count="myGroup.members.length"
-                :room-size="myGroup.roomSizePreference"
+                :max-members="myGroup.maxMembers"
                 @invited="refresh"
               />
               <AiSuggestionsPanel
@@ -149,9 +149,22 @@ onMounted(async () => {
           <PlaceMeNowButton group-status="locked" @placed="refresh" />
         </div>
 
-        <!-- Assigned: show room card -->
+        <!-- Assigned: show room card + any pending invitations (accepting makes this room the anchor) -->
         <div v-else-if="mode === 'assigned' && myRoom" key="assigned" class="space-y-4">
-          <RoomCard :assignment="myRoom" />
+          <div
+            :class="[
+              'grid grid-cols-1 gap-4 items-start',
+              myInvitations.length > 0 ? 'md:grid-cols-[1fr_300px]' : '',
+            ]"
+          >
+            <RoomCard :assignment="myRoom" />
+            <InvitationsList
+              v-if="myInvitations.length > 0"
+              :invitations="myInvitations"
+              @accepted="refresh"
+              @declined="refresh"
+            />
+          </div>
         </div>
       </Transition>
     </div>

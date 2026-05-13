@@ -1,6 +1,5 @@
 import { apiClient } from './client'
 
-export type RoomSizePreference = 2 | 3
 export type GroupStatus = 'Forming' | 'Locked' | 'Disbanded' | 'Expired'
 
 export interface GroupMemberDto {
@@ -16,7 +15,7 @@ export interface GroupDto {
   dormitoryId: string
   dormitoryName: string
   leaderUserId: string
-  roomSizePreference: number
+  maxMembers: number
   status: GroupStatus
   createdAt: string
   expiresAt: string
@@ -28,7 +27,6 @@ export interface InvitationDto {
   id: string
   groupId: string
   dormitoryName: string
-  roomSizePreference: number
   inviterUserId: string
   inviterFirstName: string
   inviterLastName: string
@@ -50,8 +48,8 @@ export interface CompatibilityCandidateDto {
   signalsUsed: string[]
 }
 
-export function createGroup(roomSizePreference: RoomSizePreference): Promise<{ id: string }> {
-  return apiClient<{ id: string }>('/groups', { method: 'POST', body: { roomSizePreference } })
+export function createGroup(): Promise<{ id: string }> {
+  return apiClient<{ id: string }>('/groups', { method: 'POST' })
 }
 
 export function getMyGroup(): Promise<GroupDto | null> {
@@ -68,10 +66,6 @@ export function leaveGroup(groupId: string): Promise<void> {
 
 export function disbandGroup(groupId: string): Promise<void> {
   return apiClient<void>(`/groups/${groupId}/disband`, { method: 'POST' })
-}
-
-export function changeRoomSizePreference(groupId: string, newPreference: RoomSizePreference): Promise<void> {
-  return apiClient<void>(`/groups/${groupId}/preference`, { method: 'PATCH', body: { newPreference } })
 }
 
 export function lockGroup(groupId: string): Promise<void> {

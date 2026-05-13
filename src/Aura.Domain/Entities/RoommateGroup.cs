@@ -11,7 +11,7 @@ public class RoommateGroup
     public Guid AllocationPeriodId { get; private set; }
     public Guid DormitoryId { get; private set; }
     public Guid LeaderUserId { get; private set; }
-    public RoomSizePreference RoomSizePreference { get; private set; }
+    public int MaxMembers { get; private set; }
     public GroupStatus Status { get; private set; }
     public DateTime CreatedAt { get; private set; }
     public DateTime ExpiresAt { get; private set; }
@@ -30,12 +30,12 @@ public class RoommateGroup
     private RoommateGroup() { }
 
     public static RoommateGroup Create(
-        Guid allocationPeriodId, Guid dormitoryId, Guid leaderUserId, RoomSizePreference roomSizePreference)
+        Guid allocationPeriodId, Guid dormitoryId, Guid leaderUserId, int maxMembers)
     {
         if (allocationPeriodId == Guid.Empty) throw new DomainException("Allocation period is required.");
         if (dormitoryId == Guid.Empty) throw new DomainException("Dormitory is required.");
         if (leaderUserId == Guid.Empty) throw new DomainException("Leader id is required.");
-        if (!Enum.IsDefined(roomSizePreference)) throw new DomainException("Invalid room size preference.");
+        if (maxMembers < 2) throw new DomainException("Max members must be at least 2.");
 
         var now = DateTime.UtcNow;
         var group = new RoommateGroup
@@ -44,7 +44,7 @@ public class RoommateGroup
             AllocationPeriodId = allocationPeriodId,
             DormitoryId = dormitoryId,
             LeaderUserId = leaderUserId,
-            RoomSizePreference = roomSizePreference,
+            MaxMembers = maxMembers,
             Status = GroupStatus.Forming,
             CreatedAt = now,
             ExpiresAt = now.AddHours(48),
@@ -61,7 +61,7 @@ public class RoommateGroup
             throw new DomainException("User id is required.");
         if (_members.Any(m => m.UserId == userId))
             throw new DomainException("User is already a member of this group.");
-        if (_members.Count >= (int)RoomSizePreference)
+        if (_members.Count >= MaxMembers)
             throw new DomainException("Group is at capacity.");
 
         _members.Add(GroupMember.Create(Id, userId));
@@ -89,32 +89,19 @@ public class RoommateGroup
         AnchorRoomId = roomId;
     }
 
-    public void ChangeRoomSizePreference(RoomSizePreference newPref)
-    {
-        if (Status != GroupStatus.Forming)
-            throw new DomainException($"Cannot change preference: group is {Status}, not Forming.");
-        if (!Enum.IsDefined(newPref)) throw new DomainException("Invalid room size preference.");
-        if ((int)newPref < _members.Count)
-            throw new DomainException(
-                $"Cannot reduce preference below current member count ({_members.Count}). Remove a member first.");
-
-        RoomSizePreference = newPref;
-    }
-
     public void Lock()
     {
         if (Status != GroupStatus.Forming)
             throw new DomainException($"Cannot lock: group is {Status}, not Forming.");
-        if (_members.Count != (int)RoomSizePreference)
-            throw new DomainException(
-                $"Cannot lock: group has {_members.Count} members but preference is {(int)RoomSizePreference}-bed (must be at capacity).");
+        if (_members.Count < 2)
+            throw new DomainException("Cannot lock: group needs at least 2 members.");
 
         Status = GroupStatus.Locked;
         LockedAt = DateTime.UtcNow;
 
         _domainEvents.Add(new GroupLockedEvent(
             Id, AllocationPeriodId, DormitoryId, LeaderUserId,
-            (int)RoomSizePreference,
+            _members.Count,
             _members.Select(m => m.UserId).ToArray()));
     }
 

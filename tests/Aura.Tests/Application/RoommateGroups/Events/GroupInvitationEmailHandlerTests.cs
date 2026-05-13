@@ -42,7 +42,7 @@ public class GroupInvitationEmailHandlerTests
         var dorm = Dormitory.Create("C1", campus.Id);
         dorm.SetPrivateProperty("Id", _dormId);
 
-        var group = RoommateGroup.Create(_periodId, _dormId, _inviterId, RoomSizePreference.ThreeBed);
+        var group = RoommateGroup.Create(_periodId, _dormId, _inviterId, 3);
 
         _users.FindByIdAsync(_inviteeId, Arg.Any<CancellationToken>()).Returns(invitee);
         _users.FindByIdAsync(_inviterId, Arg.Any<CancellationToken>()).Returns(inviter);
@@ -54,7 +54,7 @@ public class GroupInvitationEmailHandlerTests
             CancellationToken.None);
 
         await _email.Received(1).SendGroupInvitationAsync(
-            "ee@uaic.ro", "Andrei", "Maria", "C1", 3, Arg.Any<CancellationToken>());
+            "ee@uaic.ro", "Andrei", "Maria", "C1", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -68,6 +68,6 @@ public class GroupInvitationEmailHandlerTests
 
         await _email.DidNotReceive().SendGroupInvitationAsync(
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
-            Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+            Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 }

@@ -24,6 +24,11 @@ public class RoomRepository(AuraDbContext context) : IRoomRepository
             .ThenBy(r => r.Number)
             .ToListAsync(cancellationToken);
 
+    public async Task<int> GetMaxCapacityAsync(Guid dormitoryId, CancellationToken cancellationToken = default)
+        => await context.Rooms
+            .Where(r => r.DormitoryId == dormitoryId)
+            .MaxAsync(r => (int?)r.Capacity, cancellationToken) ?? 0;
+
     public async Task<bool> ExistsByNumberInDormitoryAsync(Guid dormitoryId, string number, CancellationToken cancellationToken = default)
         => await context.Rooms.AnyAsync(r => r.DormitoryId == dormitoryId && r.Number == number, cancellationToken);
 

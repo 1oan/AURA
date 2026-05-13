@@ -1,5 +1,4 @@
 using Aura.Domain.Entities;
-using Aura.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -11,7 +10,7 @@ public class RoommateGroupConfiguration : IEntityTypeConfiguration<RoommateGroup
     {
         builder.ToTable("RoommateGroups");
         builder.HasKey(g => g.Id);
-        builder.Property(g => g.RoomSizePreference).HasConversion<int>();
+        builder.Property(g => g.MaxMembers).IsRequired();
         builder.Property(g => g.Status).HasConversion<int>();
         builder.HasIndex(g => new { g.AllocationPeriodId, g.Status });
 

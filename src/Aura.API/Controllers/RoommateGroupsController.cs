@@ -1,4 +1,3 @@
-using Aura.Application.RoommateGroups.Commands.ChangeRoomSizePreference;
 using Aura.Application.RoommateGroups.Commands.CreateRoommateGroup;
 using Aura.Application.RoommateGroups.Commands.DisbandGroup;
 using Aura.Application.RoommateGroups.Commands.InviteToGroup;
@@ -20,9 +19,9 @@ namespace Aura.API.Controllers;
 public class RoommateGroupsController(ISender sender) : ControllerBase
 {
     [HttpPost]
-    public async Task<ActionResult<object>> Create([FromBody] CreateRoommateGroupCommand command)
+    public async Task<ActionResult<object>> Create()
     {
-        var id = await sender.Send(command);
+        var id = await sender.Send(new CreateRoommateGroupCommand());
         return CreatedAtAction(nameof(GetMine), new { }, new { id });
     }
 
@@ -51,13 +50,6 @@ public class RoommateGroupsController(ISender sender) : ControllerBase
         return NoContent();
     }
 
-    [HttpPatch("{id:guid}/preference")]
-    public async Task<IActionResult> ChangePreference(Guid id, [FromBody] ChangeRoomSizePreferenceRequest body)
-    {
-        await sender.Send(new ChangeRoomSizePreferenceCommand(id, body.NewPreference));
-        return NoContent();
-    }
-
     [HttpPost("{id:guid}/lock")]
     public async Task<IActionResult> Lock(Guid id)
     {
@@ -74,5 +66,4 @@ public class RoommateGroupsController(ISender sender) : ControllerBase
         => Ok(await sender.Send(new GetCompatibleSuggestionsQuery(id)));
 
     public record InviteToGroupRequest(Guid InviteeUserId);
-    public record ChangeRoomSizePreferenceRequest(Aura.Domain.Enums.RoomSizePreference NewPreference);
 }

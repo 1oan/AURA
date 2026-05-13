@@ -28,6 +28,6 @@ public class GroupInvitationEmailHandler(
 
         await emailService.SendGroupInvitationAsync(
             invitee.Email, invitee.FirstName, inviter.FirstName,
-            dorm.Name, (int)group.RoomSizePreference, cancellationToken);
+            dorm.Name, cancellationToken);
     }
 }
