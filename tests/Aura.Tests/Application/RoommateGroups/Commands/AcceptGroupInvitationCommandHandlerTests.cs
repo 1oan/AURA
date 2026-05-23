@@ -38,7 +38,7 @@ public class AcceptGroupInvitationCommandHandlerTests
 
     private RoommateGroup CreateFormingGroup()
     {
-        var group = RoommateGroup.Create(_periodId, _dormId, _leaderId, RoomSizePreference.ThreeBed);
+        var group = RoommateGroup.Create(_periodId, _dormId, _leaderId, 3);
         group.SetPrivateProperty("Id", _groupId);
         return group;
     }
@@ -98,7 +98,7 @@ public class AcceptGroupInvitationCommandHandlerTests
         _invitations.FindByIdAsync(_invitationId, Arg.Any<CancellationToken>()).Returns(CreateInvitation());
         _groups.FindByIdAsync(_groupId, Arg.Any<CancellationToken>()).Returns(CreateFormingGroup());
         _groups.FindActiveByUserAndPeriodAsync(_userId, _periodId, Arg.Any<CancellationToken>())
-            .Returns(RoommateGroup.Create(_periodId, _dormId, _userId, RoomSizePreference.TwoBed));
+            .Returns(RoommateGroup.Create(_periodId, _dormId, _userId, 2));
 
         var act = async () => await CreateHandler().Handle(
             new AcceptGroupInvitationCommand(_invitationId), CancellationToken.None);

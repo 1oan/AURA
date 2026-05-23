@@ -49,6 +49,7 @@ public class AllocationIntegrationTests : IAsyncLifetime
         services.AddScoped<IDormitoryRepository, DormitoryRepository>();
         services.AddScoped<IRoomRepository, RoomRepository>();
         services.AddScoped<IFacultyRoomAllocationRepository, FacultyRoomAllocationRepository>();
+        services.AddScoped<IRoomAssignmentRepository, RoomAssignmentRepository>();
         services.AddScoped<ICurrentUserService>(_ => Substitute.For<ICurrentUserService>());
         services.AddScoped<IEmailService>(_ => Substitute.For<IEmailService>());
         services.AddScoped<Aura.Application.UpgradeRequests.Services.IUpgradeFulfillmentService,

@@ -27,8 +27,8 @@ public class InviteToGroupCommandHandler(
             throw new DomainException("Only the group leader can invite members.");
         if (group.Status != GroupStatus.Forming)
             throw new DomainException("Cannot invite to a group that is not Forming.");
-        if (group.Members.Count >= (int)group.RoomSizePreference)
-            throw new DomainException("Group is at capacity.");
+        if (group.Members.Count >= group.MaxMembers)
+            throw new DomainException("Group is already at capacity.");
         if (group.Members.Any(m => m.UserId == request.InviteeUserId))
             throw new DomainException("Invitee is already a member of this group.");
 

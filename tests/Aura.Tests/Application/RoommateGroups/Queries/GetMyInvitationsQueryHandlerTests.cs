@@ -42,7 +42,7 @@ public class GetMyInvitationsQueryHandlerTests
         var invitation = GroupInvitation.Create(_groupId, _inviterId, _userId);
         invitation.SetPrivateProperty("Id", Guid.NewGuid());
 
-        var group = RoommateGroup.Create(_periodId, _dormId, _inviterId, RoomSizePreference.TwoBed);
+        var group = RoommateGroup.Create(_periodId, _dormId, _inviterId, 2);
         group.SetPrivateProperty("Id", _groupId);
 
         var campusId = Guid.NewGuid();
@@ -64,7 +64,7 @@ public class GetMyInvitationsQueryHandlerTests
         result.Should().HaveCount(1);
         result[0].DormitoryName.Should().Be("Casa Studentului");
         result[0].InviterFirstName.Should().Be("Mihai");
-        result[0].RoomSizePreference.Should().Be(2);
+        
     }
 
     [Fact]

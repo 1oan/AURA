@@ -25,7 +25,7 @@ public class LeaveGroupCommandHandlerTests
 
     private RoommateGroup CreateGroupWithMembers(params Guid[] additionalMembers)
     {
-        var group = RoommateGroup.Create(_periodId, _dormId, _leaderId, RoomSizePreference.ThreeBed);
+        var group = RoommateGroup.Create(_periodId, _dormId, _leaderId, 3);
         group.SetPrivateProperty("Id", _groupId);
         foreach (var member in additionalMembers)
             group.AddMember(member);

@@ -6,13 +6,14 @@ using MediatR;
 
 namespace Aura.Application.RoommateGroups.Commands.CreateRoommateGroup;
 
-public record CreateRoommateGroupCommand(RoomSizePreference RoomSizePreference) : IRequest<Guid>;
+public record CreateRoommateGroupCommand : IRequest<Guid>;
 
 public class CreateRoommateGroupCommandHandler(
     ICurrentUserService currentUser,
     IRoommateGroupRepository groupRepository,
     IDormAllocationRepository allocationRepository,
-    IAllocationPeriodRepository periodRepository) : IRequestHandler<CreateRoommateGroupCommand, Guid>
+    IAllocationPeriodRepository periodRepository,
+    IRoomRepository roomRepository) : IRequestHandler<CreateRoommateGroupCommand, Guid>
 {
     public async Task<Guid> Handle(CreateRoommateGroupCommand request, CancellationToken cancellationToken)
     {
@@ -31,7 +32,11 @@ public class CreateRoommateGroupCommandHandler(
         if (existing is not null)
             throw new DomainException("You are already in an active group for this period.");
 
-        var group = RoommateGroup.Create(activePeriod.Id, allocation.DormitoryId, userId, request.RoomSizePreference);
+        var maxMembers = await roomRepository.GetMaxCapacityAsync(allocation.DormitoryId, cancellationToken);
+        if (maxMembers < 2)
+            throw new DomainException("No rooms available in your dormitory.");
+
+        var group = RoommateGroup.Create(activePeriod.Id, allocation.DormitoryId, userId, maxMembers);
         await groupRepository.AddAsync(group, cancellationToken);
         await groupRepository.SaveChangesAsync(cancellationToken);
 

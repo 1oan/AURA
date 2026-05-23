@@ -26,7 +26,7 @@ public class ExpireOverdueGroupsCommandHandlerTests
 
     private static RoommateGroup CreateOverdueGroup(Guid periodId, Guid dormId)
     {
-        var group = RoommateGroup.Create(periodId, dormId, Guid.NewGuid(), RoomSizePreference.ThreeBed);
+        var group = RoommateGroup.Create(periodId, dormId, Guid.NewGuid(), 3);
         group.SetPrivateProperty("ExpiresAt", DateTime.UtcNow.AddHours(-1));
         return group;
     }

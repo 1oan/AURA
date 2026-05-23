@@ -39,7 +39,7 @@ public class GetCompatibleSuggestionsQueryHandlerTests
     public async Task Handle_UserNotInGroup_ThrowsDomainException()
     {
         var otherUserId = Guid.NewGuid();
-        var group = RoommateGroup.Create(_periodId, _dormId, otherUserId, RoomSizePreference.TwoBed);
+        var group = RoommateGroup.Create(_periodId, _dormId, otherUserId, 2);
         group.SetPrivateProperty("Id", _groupId);
 
         _currentUser.GetCurrentUserId().Returns(_userId);
@@ -53,7 +53,7 @@ public class GetCompatibleSuggestionsQueryHandlerTests
     [Fact]
     public async Task Handle_NullScorerReturnsEmpty_ReturnsEmptyList()
     {
-        var group = RoommateGroup.Create(_periodId, _dormId, _userId, RoomSizePreference.TwoBed);
+        var group = RoommateGroup.Create(_periodId, _dormId, _userId, 2);
         group.SetPrivateProperty("Id", _groupId);
 
         var caller = User.Create("caller@uaic.ro", "hash");

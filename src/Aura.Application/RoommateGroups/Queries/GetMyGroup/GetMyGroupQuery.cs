@@ -34,7 +34,7 @@ public class GetMyGroupQueryHandler(
         return new GroupDto(
             group.Id, group.AllocationPeriodId, group.DormitoryId,
             dorm?.Name ?? "Unknown", group.LeaderUserId,
-            (int)group.RoomSizePreference, group.Status.ToString(),
+            group.MaxMembers, group.Status.ToString(),
             group.CreatedAt, group.ExpiresAt, group.LockedAt, memberDtos);
     }
 }

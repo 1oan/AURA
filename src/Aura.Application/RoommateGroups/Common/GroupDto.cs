@@ -6,7 +6,7 @@ public record GroupDto(
     Guid DormitoryId,
     string DormitoryName,
     Guid LeaderUserId,
-    int RoomSizePreference,
+    int MaxMembers,
     string Status,
     DateTime CreatedAt,
     DateTime ExpiresAt,

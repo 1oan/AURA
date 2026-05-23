@@ -45,7 +45,6 @@ public class GetMyInvitationsQueryHandler(
             .Select(i => new InvitationDto(
                 i.Id, i.GroupId,
                 dorms.GetValueOrDefault(groups[i.GroupId].DormitoryId, "Unknown"),
-                (int)groups[i.GroupId].RoomSizePreference,
                 i.InviterUserId,
                 invitersById[i.InviterUserId].FirstName,
                 invitersById[i.InviterUserId].LastName,

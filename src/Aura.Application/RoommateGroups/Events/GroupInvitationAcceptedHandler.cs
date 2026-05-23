@@ -7,6 +7,7 @@ namespace Aura.Application.RoommateGroups.Events;
 
 public class GroupInvitationAcceptedHandler(
     IRoommateGroupRepository groupRepository,
+    IRoomAssignmentRepository roomAssignmentRepository,
     ILogger<GroupInvitationAcceptedHandler> logger) : INotificationHandler<GroupInvitationAcceptedEvent>
 {
     public async Task Handle(GroupInvitationAcceptedEvent notification, CancellationToken cancellationToken)
@@ -19,6 +20,17 @@ public class GroupInvitationAcceptedHandler(
         }
 
         group.AddMember(notification.InviteeUserId);
+
+        // If the accepting member already has a room, make it the group's anchor so other members
+        // get placed there when the group locks.
+        if (group.AnchorRoomId is null)
+        {
+            var existing = await roomAssignmentRepository.FindByUserAndPeriodAsync(
+                notification.InviteeUserId, group.AllocationPeriodId, cancellationToken);
+            if (existing is not null)
+                group.SetAnchor(existing.RoomId);
+        }
+
         await groupRepository.SaveChangesAsync(cancellationToken);
     }
 }

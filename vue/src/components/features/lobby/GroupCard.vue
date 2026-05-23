@@ -5,9 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Crown, Loader2, Lock, LogOut } from 'lucide-vue-next'
 import { ApiError } from '@/api/client'
-import { leaveGroup, lockGroup, changeRoomSizePreference } from '@/api/groups'
+import { leaveGroup, lockGroup } from '@/api/groups'
 import type { GroupDto } from '@/api/groups'
-import RoomSizeSelector from './RoomSizeSelector.vue'
 
 interface Props {
   group: GroupDto
@@ -16,7 +15,7 @@ interface Props {
 }
 
 const props = defineProps<Props>()
-const emit = defineEmits<{ lock: []; disband: []; leave: []; 'change-preference': [] }>()
+const emit = defineEmits<{ lock: []; disband: []; leave: [] }>()
 
 const locking = ref(false)
 const leaving = ref(false)
@@ -47,8 +46,7 @@ const expiresIn = computed(() => {
   return `${hours}h ${minutes}m`
 })
 
-const canLock = computed(() =>
-  props.group.members.length === props.group.roomSizePreference)
+const canLock = computed(() => props.group.members.length >= 2)
 
 async function handleLock() {
   locking.value = true
@@ -82,19 +80,6 @@ async function handleLeave() {
     confirmingLeave.value = false
   }
 }
-
-async function handlePrefChange(newPref: 2 | 3) {
-  try {
-    await changeRoomSizePreference(props.group.id, newPref)
-    toast.success('Room size updated.')
-    emit('change-preference')
-  } catch (e) {
-    if (e instanceof ApiError) {
-      const data = e.data as { detail?: string }
-      toast.error(data.detail ?? 'Could not change preference.')
-    }
-  }
-}
 </script>
 
 <template>
@@ -111,7 +96,7 @@ async function handlePrefChange(newPref: 2 | 3) {
       <div>
         <p class="font-mono text-[10px] uppercase tracking-widest text-muted-foreground">Your group</p>
         <p class="mt-0.5 font-mono text-xl font-semibold tracking-tight">{{ group.dormitoryName }}</p>
-        <p class="mt-0.5 text-xs text-muted-foreground">{{ group.roomSizePreference }}-bed room</p>
+        <p class="mt-0.5 text-xs text-muted-foreground">Up to {{ group.maxMembers }} members</p>
       </div>
       <div class="flex items-center gap-2 pt-0.5">
         <span v-if="mode !== 'locked'" class="relative flex size-2 shrink-0" aria-hidden="true">
@@ -129,7 +114,7 @@ async function handlePrefChange(newPref: 2 | 3) {
 
     <!-- Member count subheading -->
     <p class="text-xs text-muted-foreground">
-      {{ group.members.length }} of {{ group.roomSizePreference }} members
+      {{ group.members.length }} of {{ group.maxMembers }} members
     </p>
 
     <!-- Member list with staggered entrance -->
@@ -158,19 +143,8 @@ async function handlePrefChange(newPref: 2 | 3) {
       Expires in <span class="font-mono tabular-nums">{{ expiresIn }}</span>
     </p>
 
-    <!-- Lock hint when not enough members -->
-    <p v-if="mode === 'leader' && !canLock" class="text-xs text-muted-foreground">
-      Invite {{ group.roomSizePreference - group.members.length }} more to be able to lock.
-    </p>
-
     <!-- Leader actions -->
     <div v-if="mode === 'leader'" class="flex flex-wrap items-center gap-2 border-t border-border/50 pt-3">
-      <RoomSizeSelector
-        :model-value="(group.roomSizePreference as 2 | 3)"
-        :min-members="group.members.length"
-        @update:model-value="handlePrefChange"
-      />
-      <div class="flex-1" />
       <Button
         size="sm"
         class="h-8 text-xs transition-transform active:scale-[0.98]"

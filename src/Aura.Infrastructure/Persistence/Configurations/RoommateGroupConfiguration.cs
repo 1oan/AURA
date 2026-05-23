@@ -1,5 +1,4 @@
 using Aura.Domain.Entities;
-using Aura.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -11,7 +10,7 @@ public class RoommateGroupConfiguration : IEntityTypeConfiguration<RoommateGroup
     {
         builder.ToTable("RoommateGroups");
         builder.HasKey(g => g.Id);
-        builder.Property(g => g.RoomSizePreference).HasConversion<int>();
+        builder.Property(g => g.MaxMembers).IsRequired();
         builder.Property(g => g.Status).HasConversion<int>();
         builder.HasIndex(g => new { g.AllocationPeriodId, g.Status });
 
@@ -21,6 +20,8 @@ public class RoommateGroupConfiguration : IEntityTypeConfiguration<RoommateGroup
             m.HasKey(gm => new { gm.GroupId, gm.UserId });
             m.WithOwner().HasForeignKey(gm => gm.GroupId);
         });
+
+        builder.HasOne<Room>().WithMany().HasForeignKey(g => g.AnchorRoomId).OnDelete(DeleteBehavior.SetNull).IsRequired(false);
 
         builder.Ignore(g => g.DomainEvents);
     }
