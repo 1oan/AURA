@@ -243,7 +243,8 @@ function placementLocation(dormName: string, campusName: string) {
     : `${dormName} in ${campusName}`
 }
 
-function maskCode(code: string) {
+function maskCode(code: string | null | undefined) {
+  if (!code) return '—'
   return '•'.repeat(Math.max(0, code.length - 2)) + code.slice(-2)
 }
 
