@@ -53,6 +53,11 @@ public class UploadCsvCommandHandler(
             else if (record is not null) records.Add(record);
         }
 
+        // Never wipe the existing records when the upload produced nothing usable but did have
+        // errors — that would mean a malformed file silently destroys previously valid data.
+        if (records.Count == 0 && errors.Count > 0)
+            return new UploadCsvResult(0, errors);
+
         await studentRecordRepository.DeleteByFacultyAndPeriodAsync(facultyId, request.AllocationPeriodId, cancellationToken);
         await studentRecordRepository.AddRangeAsync(records, cancellationToken);
         await studentRecordRepository.SaveChangesAsync(cancellationToken);

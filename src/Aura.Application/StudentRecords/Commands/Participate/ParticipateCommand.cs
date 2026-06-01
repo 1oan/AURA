@@ -54,24 +54,29 @@ public class ParticipateCommandHandler(
         if (studentRecord.UserId is not null)
             throw new DomainException("You have already participated in this allocation period.");
 
-        // Identity verification: email parts must match CSV names in either order
+        // Identity verification: email parts must match CSV names in either order.
+        // Fail closed \u2014 an email whose local part is not a "first.last" pair cannot be matched,
+        // so it must be rejected rather than silently allowed to claim any student record.
         var localPart = user.Email.Split('@')[0];
         var segments = localPart.Split('.');
 
+        var recordFirst = NormalizeName(studentRecord.FirstName);
+        var recordLast = NormalizeName(studentRecord.LastName);
+
+        var identityMatches = false;
         if (segments.Length >= 2)
         {
             var emailPart1 = NormalizeName(segments[0]);
             var emailPart2 = NormalizeName(segments[^1]);
-            var recordFirst = NormalizeName(studentRecord.FirstName);
-            var recordLast = NormalizeName(studentRecord.LastName);
 
             var normalOrder = emailPart1 == recordFirst && emailPart2 == recordLast;
             var reversedOrder = emailPart1 == recordLast && emailPart2 == recordFirst;
-
-            if (!normalOrder && !reversedOrder)
-                throw new DomainException(
-                    "Identity mismatch \u2014 the name in your email does not match the student record. Contact your faculty admin.");
+            identityMatches = normalOrder || reversedOrder;
         }
+
+        if (!identityMatches)
+            throw new DomainException(
+                "Identity mismatch \u2014 the name in your email does not match the student record. Contact your faculty admin.");
 
         studentRecord.LinkToUser(user.Id);
         user.UpdateProfile(studentRecord.FirstName, studentRecord.LastName);

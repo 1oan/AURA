@@ -18,6 +18,7 @@ public class RoomAssignmentServiceSoloTests
         var dormId = Guid.NewGuid();
 
         var user = User.Create("test@uaic.ro", "hash");
+        user.SetGender(Gender.Female);
         var allocation = DormAllocation.Create(userId, dormId, periodId, 1);
         allocation.Accept();
 
@@ -54,6 +55,7 @@ public class RoomAssignmentServiceSoloTests
         var dormId = Guid.NewGuid();
 
         var user = User.Create("test@uaic.ro", "hash");
+        user.SetGender(Gender.Female);
         var allocation = DormAllocation.Create(userId, dormId, periodId, 1);
         allocation.Accept();
 
@@ -83,6 +85,7 @@ public class RoomAssignmentServiceSoloTests
         var dormId = Guid.NewGuid();
 
         var user = User.Create("test@uaic.ro", "hash");
+        user.SetGender(Gender.Female);
         var allocation = DormAllocation.Create(userId, dormId, periodId, 1);
         allocation.Accept();
         var room = Room.Create("101", dormId, floor: 1, capacity: 2, gender: Gender.Female);

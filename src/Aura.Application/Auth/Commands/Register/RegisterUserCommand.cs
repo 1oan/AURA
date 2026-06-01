@@ -29,7 +29,8 @@ public class RegisterUserCommandHandler(
         await userRepository.SaveChangesAsync(cancellationToken);
 
         // Generate and send confirmation code
-        var code = Random.Shared.Next(100000, 999999).ToString();
+        // Upper bound is exclusive, so use 1_000_000 to allow the full 6-digit range up to 999999.
+        var code = Random.Shared.Next(100000, 1_000_000).ToString();
         var confirmationCode = EmailConfirmationCode.Create(user.Id, code);
         await confirmationCodeRepository.AddAsync(confirmationCode, cancellationToken);
         await confirmationCodeRepository.SaveChangesAsync(cancellationToken);

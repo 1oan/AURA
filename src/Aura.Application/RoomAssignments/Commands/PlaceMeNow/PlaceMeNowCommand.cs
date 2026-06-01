@@ -26,6 +26,10 @@ public class PlaceMeNowCommandHandler(
             throw new DomainException("You are in a forming group. Ask your leader to lock it before requesting placement.");
         }
 
+        // A locked group is placed together by its own flow; a member must not break away into a solo room.
+        if (group is not null && group.Status == GroupStatus.Locked)
+            throw new DomainException("Your group is locked and will be placed together; solo placement is not available.");
+
         await roomAssignmentService.PlaceSoloAsync(userId, cancellationToken);
 
         return Unit.Value;

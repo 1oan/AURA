@@ -26,20 +26,20 @@ public class GroupLockedRoomPlacementHandler(
         var dorm = await dormitoryRepository.FindByIdAsync(notification.DormitoryId, cancellationToken);
         var users = await userRepository.GetByIdsAsync([.. notification.MemberUserIds], cancellationToken);
 
-        if (dorm is null || users.Count == 0)
+        // Don't send a placement confirmation with a placeholder room — better no email than a wrong one.
+        if (room is null || dorm is null || users.Count == 0)
         {
             logger.LogWarning("Skipped placement emails for group {GroupId} — missing data.", notification.GroupId);
             return;
         }
 
-        var roomNumber = room?.Number ?? "N/A";
         var roommateFirstNames = users.Select(u => u.FirstName).ToArray();
 
         foreach (var user in users)
         {
             if (string.IsNullOrWhiteSpace(user.Email)) continue;
             await emailService.SendPlacementConfirmationAsync(
-                user.Email, user.FirstName, dorm.Name, roomNumber, roommateFirstNames, cancellationToken);
+                user.Email, user.FirstName, dorm.Name, room.Number, roommateFirstNames, cancellationToken);
         }
     }
 }

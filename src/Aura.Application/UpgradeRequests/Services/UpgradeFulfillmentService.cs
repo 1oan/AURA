@@ -123,8 +123,10 @@ public class UpgradeFulfillmentService(
     {
         var pointsCmp = b.Record.Points.CompareTo(a.Record.Points);
         if (pointsCmp != 0) return pointsCmp;
-        var submissionCmp = a.Pref.CreatedAt.CompareTo(b.Pref.CreatedAt);
-        if (submissionCmp != 0) return submissionCmp;
+        // On equal points, the student who asked for the upgrade first wins ("first come, first served"
+        // on the upgrade request itself, not on when dorm preferences were submitted).
+        var requestCmp = a.Request.CreatedAt.CompareTo(b.Request.CreatedAt);
+        if (requestCmp != 0) return requestCmp;
         return string.Compare(a.Record.MatriculationCode, b.Record.MatriculationCode, StringComparison.Ordinal);
     }
 
