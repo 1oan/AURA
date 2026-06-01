@@ -40,6 +40,8 @@ public class RegisterUserCommandValidatorTests
     [InlineData("user@gmail.com")]
     [InlineData("student@yahoo.com")]
     [InlineData("admin@example.com")]
+    [InlineData("attacker@evil-uaic.ro")]
+    [InlineData("spoof@uaic.ro.evil.com")]
     public void Validate_WithNonInstitutionalEmail_HasError(string email)
     {
         var command = new RegisterUserCommand(email, "password123");
@@ -47,7 +49,7 @@ public class RegisterUserCommandValidatorTests
         var result = _validator.TestValidate(command);
 
         result.ShouldHaveValidationErrorFor(x => x.Email)
-            .WithErrorMessage("Only institutional emails ending in uaic.ro are allowed.");
+            .WithErrorMessage("Only institutional emails from the uaic.ro domain are allowed.");
     }
 
     [Fact]

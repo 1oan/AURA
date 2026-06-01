@@ -62,4 +62,21 @@ public class PlaceMeNowCommandHandlerTests
 
         await act.Should().ThrowAsync<DomainException>().WithMessage("*Lock or disband*");
     }
+
+    [Fact]
+    public async Task Handle_LockedGroup_ThrowsDomainException()
+    {
+        var leaderId = Guid.NewGuid();
+        var group = RoommateGroup.Create(Guid.NewGuid(), Guid.NewGuid(), leaderId, 2);
+        group.AddMember(_userId);
+        group.Lock();
+
+        _currentUser.GetCurrentUserId().Returns(_userId);
+        _groupRepository.GetActiveGroupForUserAsync(_userId, Arg.Any<CancellationToken>())
+            .Returns(group);
+
+        var act = async () => await CreateHandler().Handle(new PlaceMeNowCommand(), CancellationToken.None);
+
+        await act.Should().ThrowAsync<DomainException>().WithMessage("*locked*");
+    }
 }

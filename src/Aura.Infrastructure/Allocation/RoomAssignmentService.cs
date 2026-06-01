@@ -25,7 +25,8 @@ public class RoomAssignmentService(
         if (existing is not null)
             throw new DomainException("User is already placed in a room for this period.");
 
-        var gender = user.Gender ?? Gender.Male;
+        var gender = user.Gender
+            ?? throw new DomainException("Your profile has no gender set; placement requires it.");
         var rooms = await roomRepository.ListByDormitoryAndGenderAsync(allocation.DormitoryId, gender, cancellationToken);
         if (rooms.Count == 0)
             throw new DomainException("No rooms available — contact your dorm admin.");
@@ -57,11 +58,28 @@ public class RoomAssignmentService(
         if (group.Status != GroupStatus.Locked)
             throw new DomainException($"Cannot place group in status {group.Status}.");
 
+        // Resolve the anchor room. An explicit anchor wins; otherwise, if any member is already
+        // placed (e.g. the leader was placed solo before forming the group), the group joins that
+        // room. Only when no member holds a room do we search for a fresh empty room.
+        var anchorRoomId = group.AnchorRoomId;
+        if (anchorRoomId is null)
+        {
+            foreach (var member in group.Members)
+            {
+                var memberAssignment = await roomAssignmentRepository.FindByUserAndPeriodAsync(
+                    member.UserId, group.AllocationPeriodId, cancellationToken);
+                if (memberAssignment is null) continue;
+                if (anchorRoomId is not null && anchorRoomId != memberAssignment.RoomId)
+                    throw new DomainException("Group members are already placed in different rooms.");
+                anchorRoomId ??= memberAssignment.RoomId;
+            }
+        }
+
         Guid targetRoomId;
         Room targetRoom;
         List<RoomAssignment> currentOccupants;
 
-        if (group.AnchorRoomId is { } anchorId)
+        if (anchorRoomId is { } anchorId)
         {
             targetRoom = await roomRepository.FindByIdAsync(anchorId, cancellationToken)
                 ?? throw new DomainException("Anchor room not found.");
@@ -78,7 +96,8 @@ public class RoomAssignmentService(
         {
             var leader = await userRepository.FindByIdAsync(group.LeaderUserId, cancellationToken)
                 ?? throw new DomainException("Leader user not found.");
-            var gender = leader.Gender ?? Gender.Male;
+            var gender = leader.Gender
+                ?? throw new DomainException("Group leader has no gender set; placement requires it.");
             var rooms = await roomRepository.ListByDormitoryAndGenderAsync(group.DormitoryId, gender, cancellationToken);
             var occupancy = await roomAssignmentRepository.GetOccupancyForDormitoryAsync(group.DormitoryId, group.AllocationPeriodId, cancellationToken);
 
