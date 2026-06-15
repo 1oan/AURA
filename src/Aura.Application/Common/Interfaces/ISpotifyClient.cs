@@ -18,7 +18,4 @@ public record SpotifyTokenResponse(
 public record SpotifyUserSnapshot(
     string[] TopArtists,
     string[] TopTracks,
-    string[] TopGenres,
-    decimal? AvgEnergy,
-    decimal? AvgValence,
-    decimal? AvgDanceability);
+    string[] TopGenres);

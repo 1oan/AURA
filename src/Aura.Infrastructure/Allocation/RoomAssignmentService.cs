@@ -58,81 +58,91 @@ public class RoomAssignmentService(
         if (group.Status != GroupStatus.Locked)
             throw new DomainException($"Cannot place group in status {group.Status}.");
 
-        // Resolve the anchor room. An explicit anchor wins; otherwise, if any member is already
-        // placed (e.g. the leader was placed solo before forming the group), the group joins that
-        // room. Only when no member holds a room do we search for a fresh empty room.
-        var anchorRoomId = group.AnchorRoomId;
-        if (anchorRoomId is null)
+        var leader = await userRepository.FindByIdAsync(group.LeaderUserId, cancellationToken)
+            ?? throw new DomainException("Leader user not found.");
+        var gender = leader.Gender
+            ?? throw new DomainException("Group leader has no gender set; placement requires it.");
+
+        var memberIds = group.Members.Select(m => m.UserId).ToList();
+        var memberCount = memberIds.Count;
+
+        var rooms = await roomRepository.ListByDormitoryAndGenderAsync(group.DormitoryId, gender, cancellationToken);
+        var occupancy = await roomAssignmentRepository.GetOccupancyForDormitoryAsync(group.DormitoryId, group.AllocationPeriodId, cancellationToken);
+
+        // Where each member currently sits, if they placed solo before the group locked.
+        var memberAssignments = new Dictionary<Guid, RoomAssignment>();
+        foreach (var memberId in memberIds)
         {
-            foreach (var member in group.Members)
-            {
-                var memberAssignment = await roomAssignmentRepository.FindByUserAndPeriodAsync(
-                    member.UserId, group.AllocationPeriodId, cancellationToken);
-                if (memberAssignment is null) continue;
-                if (anchorRoomId is not null && anchorRoomId != memberAssignment.RoomId)
-                    throw new DomainException("Group members are already placed in different rooms.");
-                anchorRoomId ??= memberAssignment.RoomId;
-            }
+            var current = await roomAssignmentRepository.FindByUserAndPeriodAsync(memberId, group.AllocationPeriodId, cancellationToken);
+            if (current is not null)
+                memberAssignments[memberId] = current;
         }
+        var groupMembersInRoom = memberAssignments.Values
+            .GroupBy(a => a.RoomId)
+            .ToDictionary(g => g.Key, g => g.Count());
 
-        Guid targetRoomId;
-        Room targetRoom;
-        List<RoomAssignment> currentOccupants;
-
-        if (anchorRoomId is { } anchorId)
-        {
-            targetRoom = await roomRepository.FindByIdAsync(anchorId, cancellationToken)
-                ?? throw new DomainException("Anchor room not found.");
-            targetRoomId = anchorId;
-
-            currentOccupants = (await roomAssignmentRepository.ListByRoomAndPeriodAsync(targetRoomId, group.AllocationPeriodId, cancellationToken)).ToList();
-            var memberUserIds = group.Members.Select(m => m.UserId).ToHashSet();
-            var strangers = currentOccupants.Where(o => !memberUserIds.Contains(o.UserId)).ToList();
-
-            if (strangers.Count > 0)
-                throw new DomainException("Anchor room has non-group occupants. Invite them or choose a different room.");
-        }
-        else
-        {
-            var leader = await userRepository.FindByIdAsync(group.LeaderUserId, cancellationToken)
-                ?? throw new DomainException("Leader user not found.");
-            var gender = leader.Gender
-                ?? throw new DomainException("Group leader has no gender set; placement requires it.");
-            var rooms = await roomRepository.ListByDormitoryAndGenderAsync(group.DormitoryId, gender, cancellationToken);
-            var occupancy = await roomAssignmentRepository.GetOccupancyForDormitoryAsync(group.DormitoryId, group.AllocationPeriodId, cancellationToken);
-
-            var memberCount = group.Members.Count;
-            var empty = rooms
-                .Where(r => r.Capacity >= memberCount && (!occupancy.TryGetValue(r.Id, out var c) || c == 0))
-                .OrderBy(r => r.Capacity)
-                .ThenBy(r => r.Number)
-                .FirstOrDefault();
-
-            if (empty is null)
-                throw new DomainException("No empty room with sufficient capacity available in the dormitory.");
-
-            targetRoom = empty;
-            targetRoomId = empty.Id;
-            currentOccupants = [];
-        }
-
-        var placedUserIds = currentOccupants.Select(o => o.UserId).ToHashSet();
-        var unplaced = group.Members.Where(m => !placedUserIds.Contains(m.UserId)).ToList();
-
-        if (currentOccupants.Count + unplaced.Count > targetRoom.Capacity)
-            throw new DomainException($"Room capacity {targetRoom.Capacity} cannot fit {currentOccupants.Count} existing + {unplaced.Count} new members.");
+        int OccupantsIn(Guid roomId) => occupancy.TryGetValue(roomId, out var n) ? n : 0;
+        int GroupMembersIn(Guid roomId) => groupMembersInRoom.TryGetValue(roomId, out var n) ? n : 0;
+        // A member already sitting in a room doesn't block it (they can stay), so the group fits when
+        // capacity minus the non-group occupants is at least the group size.
+        int FreeForGroup(Room room) => room.Capacity - (OccupantsIn(room.Id) - GroupMembersIn(room.Id));
 
         var created = new List<RoomAssignment>();
-        foreach (var member in unplaced)
-        {
-            var existing = await roomAssignmentRepository.FindByUserAndPeriodAsync(member.UserId, group.AllocationPeriodId, cancellationToken);
-            if (existing?.RoomId == targetRoomId) continue;
-            if (existing is not null)
-                throw new DomainException($"Member {member.UserId} is already placed in a different room.");
 
-            var assignment = RoomAssignment.Create(member.UserId, targetRoomId, group.AllocationPeriodId, group.Id);
-            await roomAssignmentRepository.AddAsync(assignment, cancellationToken);
-            created.Add(assignment);
+        // Phase 1 — keep the whole group together. Prefer the room that already holds the most members
+        // (fewest moves), then the tightest fit, then the lowest room number.
+        var together = rooms
+            .Where(r => FreeForGroup(r) >= memberCount)
+            .OrderByDescending(r => GroupMembersIn(r.Id))
+            .ThenBy(r => FreeForGroup(r))
+            .ThenBy(r => r.Number)
+            .FirstOrDefault();
+
+        if (together is not null)
+        {
+            var moved = memberAssignments.Values.Where(a => a.RoomId != together.Id).ToList();
+            foreach (var assignment in moved)
+                roomAssignmentRepository.Remove(assignment);
+            // Free the unique (user, period) slots before re-inserting the moved members in the target.
+            if (moved.Count > 0)
+                await roomAssignmentRepository.SaveChangesAsync(cancellationToken);
+
+            foreach (var memberId in memberIds)
+            {
+                if (memberAssignments.TryGetValue(memberId, out var existing) && existing.RoomId == together.Id)
+                    continue;
+                var assignment = RoomAssignment.Create(memberId, together.Id, group.AllocationPeriodId, group.Id);
+                await roomAssignmentRepository.AddAsync(assignment, cancellationToken);
+                created.Add(assignment);
+            }
+
+            await roomAssignmentRepository.SaveChangesAsync(cancellationToken);
+            return created;
+        }
+
+        // Phase 2 — the group can't fit in one room. Leave already-placed members where they are and
+        // pack the rest into the rooms with the most free space first. With unit-size occupants this is
+        // optimal: it uses the fewest rooms and keeps the largest possible block of the group together.
+        var unplaced = memberIds.Where(id => !memberAssignments.ContainsKey(id)).ToList();
+        var byFreeDescending = rooms
+            .Select(r => new { Room = r, Free = r.Capacity - OccupantsIn(r.Id) })
+            .Where(x => x.Free > 0)
+            .OrderByDescending(x => x.Free)
+            .ThenBy(x => x.Room.Number)
+            .ToList();
+
+        var next = 0;
+        foreach (var slot in byFreeDescending)
+        {
+            if (next >= unplaced.Count) break;
+            var take = Math.Min(slot.Free, unplaced.Count - next);
+            for (var i = 0; i < take; i++)
+            {
+                var assignment = RoomAssignment.Create(unplaced[next], slot.Room.Id, group.AllocationPeriodId, group.Id);
+                await roomAssignmentRepository.AddAsync(assignment, cancellationToken);
+                created.Add(assignment);
+                next++;
+            }
         }
 
         await roomAssignmentRepository.SaveChangesAsync(cancellationToken);

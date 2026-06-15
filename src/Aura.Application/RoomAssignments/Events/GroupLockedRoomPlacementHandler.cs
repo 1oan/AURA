@@ -22,24 +22,32 @@ public class GroupLockedRoomPlacementHandler(
             return;
         }
 
-        var room = await roomRepository.FindByIdAsync(assignments[0].RoomId, cancellationToken);
         var dorm = await dormitoryRepository.FindByIdAsync(notification.DormitoryId, cancellationToken);
-        var users = await userRepository.GetByIdsAsync([.. notification.MemberUserIds], cancellationToken);
-
-        // Don't send a placement confirmation with a placeholder room — better no email than a wrong one.
-        if (room is null || dorm is null || users.Count == 0)
+        if (dorm is null)
         {
-            logger.LogWarning("Skipped placement emails for group {GroupId} — missing data.", notification.GroupId);
+            logger.LogWarning("Skipped placement emails for group {GroupId} — dormitory missing.", notification.GroupId);
             return;
         }
 
-        var roommateFirstNames = users.Select(u => u.FirstName).ToArray();
-
-        foreach (var user in users)
+        // A group that didn't fit in one room is split across several; email each room's occupants
+        // with the roommates they actually ended up next to.
+        foreach (var perRoom in assignments.GroupBy(a => a.RoomId))
         {
-            if (string.IsNullOrWhiteSpace(user.Email)) continue;
-            await emailService.SendPlacementConfirmationAsync(
-                user.Email, user.FirstName, dorm.Name, room.Number, roommateFirstNames, cancellationToken);
+            var room = await roomRepository.FindByIdAsync(perRoom.Key, cancellationToken);
+            var users = await userRepository.GetByIdsAsync(perRoom.Select(a => a.UserId).ToList(), cancellationToken);
+            if (room is null || users.Count == 0)
+            {
+                logger.LogWarning("Skipped placement emails for room {RoomId} of group {GroupId} — missing data.", perRoom.Key, notification.GroupId);
+                continue;
+            }
+
+            var roommateFirstNames = users.Select(u => u.FirstName).ToArray();
+            foreach (var user in users)
+            {
+                if (string.IsNullOrWhiteSpace(user.Email)) continue;
+                await emailService.SendPlacementConfirmationAsync(
+                    user.Email, user.FirstName, dorm.Name, room.Number, roommateFirstNames, cancellationToken);
+            }
         }
     }
 }

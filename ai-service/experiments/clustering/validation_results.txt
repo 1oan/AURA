@@ -1,0 +1,8 @@
+=== Pilonul 1: calitatea grupării (k=4) ===
+  Silhouette        : 0.175   (1=perfect, 0=suprapuse)
+  Davies-Bouldin    : 1.591   (mai MIC = mai bine)
+  Calinski-Harabasz : 77,793   (mai MARE = mai bine)
+
+=== Pilonul 2: stabilitatea (2 jumătăți independente) ===
+  Distanța medie între arhetipurile celor 2 jumătăți: 0.0034
+  (scala trăsăturilor e 0-1; sub ~0.05 = arhetipuri practic identice = stabile)

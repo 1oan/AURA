@@ -40,7 +40,8 @@ public class GetCompatibleSuggestionsQueryHandler(
             .Select(c => c.Id)
             .ToList();
 
-        // v1: NullCompatibilityScorer returns empty list
+        // Scores via the AI service; returns an empty list if it is unavailable, so suggestions
+        // degrade gracefully instead of failing the request.
         var scores = await scorer.ScoreCandidatesAsync(userId, candidateIds, group.AllocationPeriodId, cancellationToken);
 
         var candidatesById = candidates.ToDictionary(c => c.Id);

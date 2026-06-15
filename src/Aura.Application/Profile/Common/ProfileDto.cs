@@ -6,7 +6,8 @@ public record ProfileDto(
     LifestyleDto? Lifestyle,
     TipiDto? Tipi,
     InterestsDto Interests,
-    SpotifyDto Spotify);
+    SpotifyDto Spotify,
+    ArchetypeDto? Archetype = null);
 
 public record LifestyleDto(
     string SleepSchedule, string WakeUpTime, int CleanlinessLevel,
@@ -21,3 +22,5 @@ public record TipiDto(
 public record InterestsDto(string[] Slugs, DateTime? CompletedAt);
 
 public record SpotifyDto(bool Connected, DateTime? ConnectedAt, string[] Scopes);
+
+public record ArchetypeDto(string Key, string Name, string Description);

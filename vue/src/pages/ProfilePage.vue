@@ -7,6 +7,7 @@ import {
   PhCompass as Compass,
   PhBookmarks as Bookmarks,
   PhMusicNotesSimple as MusicNotesSimple,
+  PhSparkle as Sparkle,
 } from '@phosphor-icons/vue'
 
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -124,6 +125,23 @@ async function onSaved() {
           </p>
           <p class="truncate text-[13px] text-muted-foreground">{{ nudge }}</p>
         </div>
+      </section>
+
+      <section
+        v-if="!loading && profile?.archetype"
+        class="space-y-2 rounded-xl border bg-card/60 p-4 animate-in fade-in slide-in-from-bottom-1 duration-500"
+      >
+        <div class="flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+          <Sparkle class="size-3.5 text-primary" weight="fill" />
+          Your AI archetype
+        </div>
+        <p class="text-lg font-semibold text-foreground">{{ profile.archetype.name }}</p>
+        <p class="text-balance text-[13px] leading-relaxed text-muted-foreground">
+          {{ profile.archetype.description }}
+        </p>
+        <p class="font-mono text-[10px] text-muted-foreground/60">
+          Assigned by a K-Means model trained on 307,313 real personality profiles — a descriptive grouping, not a fixed label.
+        </p>
       </section>
 
       <div v-if="loading" class="space-y-2">

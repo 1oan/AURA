@@ -35,4 +35,10 @@ public class StudentEmbedding
         Embedding = vector;
         LastEmbeddedAt = DateTime.UtcNow;
     }
+
+    public void UpdateEmbedding(float[] values)
+    {
+        ArgumentNullException.ThrowIfNull(values);
+        UpdateEmbedding(new Vector(values));
+    }
 }

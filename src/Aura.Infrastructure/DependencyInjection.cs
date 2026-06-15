@@ -1,6 +1,8 @@
 using Aura.Application.Common.Interfaces;
+using Aura.Application.Common.Settings;
 using Aura.Infrastructure.Auth;
 using Aura.Infrastructure.Email;
+using Aura.Infrastructure.External.Ai;
 using Aura.Infrastructure.External.Spotify;
 using Aura.Infrastructure.Persistence;
 using Aura.Infrastructure.Persistence.Repositories;
@@ -52,6 +54,9 @@ public static class DependencyInjection
         services.AddScoped<IRoomAssignmentRepository, RoomAssignmentRepository>();
         services.AddScoped<IRoomAssignmentService, Allocation.RoomAssignmentService>();
         services.AddHttpClient<ISpotifyClient, SpotifyClient>();
+        services.Configure<AiServiceSettings>(configuration.GetSection("AiService"));
+        services.AddHttpClient<ICompatibilityScorer, HttpCompatibilityScorer>();
+        services.AddHttpClient<ITextEmbedder, HttpTextEmbedder>();
         services.AddSingleton<IPasswordHasher, BcryptPasswordHasher>();
 
         services.Configure<SmtpSettings>(configuration.GetSection("Smtp"));

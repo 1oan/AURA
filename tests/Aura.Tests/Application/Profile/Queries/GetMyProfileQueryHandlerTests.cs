@@ -30,6 +30,7 @@ public class GetMyProfileQueryHandlerTests
         dto.Tipi.Should().BeNull();
         dto.Interests.Slugs.Should().BeEmpty();
         dto.Spotify.Connected.Should().BeFalse();
+        dto.Archetype.Should().BeNull();
     }
 
     [Fact]
@@ -56,5 +57,6 @@ public class GetMyProfileQueryHandlerTests
         dto.Tipi.Should().NotBeNull();
         dto.Interests.Slugs.Should().Equal("football");
         dto.Spotify.Connected.Should().BeTrue();
+        dto.Archetype.Should().NotBeNull();
     }
 }

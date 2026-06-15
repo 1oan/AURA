@@ -1,4 +1,5 @@
 using Aura.Application.Common.Interfaces;
+using Aura.Application.Compatibility;
 using Aura.Application.Profile.Common;
 using MediatR;
 
@@ -44,12 +45,17 @@ public class GetMyProfileQueryHandler(
             profile.TipiOpenness!.Value,
             profile.TipiCompletedAt.Value);
 
+        var archetype = ArchetypeClassifier.Classify(
+            profile.TipiExtraversion, profile.TipiAgreeableness, profile.TipiConscientiousness,
+            profile.TipiEmotionalStability, profile.TipiOpenness);
+
         return new ProfileDto(
             profile.CompletenessPercent,
             profile.HasLifestyleData,
             lifestyle,
             tipi,
             new InterestsDto(profile.InterestSlugs, profile.InterestsCompletedAt),
-            new SpotifyDto(profile.SpotifyConnected, profile.SpotifyConnectedAt, profile.SpotifyScopes));
+            new SpotifyDto(profile.SpotifyConnected, profile.SpotifyConnectedAt, profile.SpotifyScopes),
+            archetype);
     }
 }

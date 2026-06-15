@@ -1,7 +1,6 @@
 using Aura.Application.Common.Events;
 using Aura.Application.Common.Interfaces;
 using Aura.Application.DormAllocations.Commands.RunAllocationRound;
-using Aura.Application.UpgradeRequests.Services;
 using Aura.Domain.Entities;
 using Aura.Domain.Enums;
 using Aura.Domain.Exceptions;
@@ -19,13 +18,20 @@ public class RunAllocationRoundCommandHandlerTests
     private readonly IDormPreferenceRepository _preferences = Substitute.For<IDormPreferenceRepository>();
     private readonly IStudentRecordRepository _records = Substitute.For<IStudentRecordRepository>();
     private readonly IUserRepository _users = Substitute.For<IUserRepository>();
-    private readonly IUpgradeFulfillmentService _upgradeFulfillment = Substitute.For<IUpgradeFulfillmentService>();
+    private readonly IUpgradeRequestRepository _upgradeRequests = Substitute.For<IUpgradeRequestRepository>();
     private readonly IPublisher _publisher = Substitute.For<IPublisher>();
 
     private readonly Guid _periodId = Guid.NewGuid();
 
+    public RunAllocationRoundCommandHandlerTests()
+    {
+        // Most tests exercise the newcomer path only; an empty upgrade queue keeps them focused.
+        _upgradeRequests.GetActiveForPeriodAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new List<UpgradeRequest>());
+    }
+
     private RunAllocationRoundCommandHandler Create() =>
-        new(_periods, _allocations, _preferences, _records, _users, _upgradeFulfillment, _publisher);
+        new(_periods, _allocations, _preferences, _records, _users, _upgradeRequests, _publisher);
 
     private AllocationPeriod AllocatingPeriod()
     {
@@ -556,6 +562,252 @@ public class RunAllocationRoundCommandHandlerTests
 
         await _publisher.Received(2).Publish(
             Arg.Any<AllocationCreatedEvent>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    // ─── Unified merit queue: upgrade requests compete in the same round ──
+
+    private (User user, StudentRecord record, DormAllocation active, UpgradeRequest request) CreateUpgrader(
+        Guid userId, Guid facultyId, Gender gender, int points, string matriculationCode,
+        Guid currentDormId, Guid[] targetDormIds, DateTime? requestTime = null)
+    {
+        var user = User.Create($"{matriculationCode}@uaic.ro", "h");
+        user.SetPrivateProperty("Id", userId);
+        user.AssignToFaculty(facultyId);
+        user.SetGender(gender);
+
+        var record = StudentRecord.Create(matriculationCode, "First", "Last", points, gender, facultyId, _periodId);
+        record.LinkToUser(userId);
+
+        var active = DormAllocation.Create(userId, currentDormId, _periodId, 1);
+        active.Accept();
+
+        var request = UpgradeRequest.Create(userId, _periodId, targetDormIds);
+        if (requestTime.HasValue)
+            request.SetPrivateProperty("CreatedAt", requestTime.Value);
+
+        return (user, record, active, request);
+    }
+
+    [Fact]
+    public async Task Handle_UpgraderOutranksUnservedStudent_WinsContestedSpot()
+    {
+        var dormXId = Guid.NewGuid();
+        var dormYId = Guid.NewGuid();
+        var facultyId = Guid.NewGuid();
+        var upgraderId = Guid.NewGuid();
+        var newcomerId = Guid.NewGuid();
+
+        var (upUser, upRecord, upActive, upRequest) = CreateUpgrader(
+            upgraderId, facultyId, Gender.Male, 20, "M002", dormYId, [dormXId]);
+        var (newUser, newRecord, newPref) = CreateStudent(newcomerId, facultyId, Gender.Male, 10, "M001", dormXId, 1);
+
+        _periods.FindByIdAsync(_periodId, Arg.Any<CancellationToken>()).Returns(AllocatingPeriod());
+        _records.GetByPeriodAsync(_periodId, Arg.Any<CancellationToken>()).Returns(new List<StudentRecord> { newRecord });
+        _records.GetByPeriodAndUsersAsync(_periodId, Arg.Any<List<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<StudentRecord> { upRecord });
+        _users.GetByIdsAsync(Arg.Any<List<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<User> { upUser, newUser });
+        _preferences.GetByPeriodAndUsersAsync(_periodId, Arg.Any<List<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<DormPreference> { newPref });
+        _upgradeRequests.GetActiveForPeriodAsync(_periodId, Arg.Any<CancellationToken>())
+            .Returns(new List<UpgradeRequest> { upRequest });
+        _allocations.GetActiveByUsersAndPeriodAsync(Arg.Any<List<Guid>>(), _periodId, Arg.Any<CancellationToken>())
+            .Returns(new List<DormAllocation> { upActive });
+        _allocations.FindActiveByUserAndPeriodAsync(newcomerId, _periodId, Arg.Any<CancellationToken>())
+            .Returns((DormAllocation?)null);
+        _allocations.HasTerminalForUserAndPeriodAsync(newcomerId, _periodId, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        // One spot in dorm X — the contested one
+        _allocations.GetAvailableCapacityAsync(dormXId, facultyId, Gender.Male, _periodId, Arg.Any<CancellationToken>())
+            .Returns(1, 0);
+
+        await Create().Handle(new RunAllocationRoundCommand(_periodId, 2), CancellationToken.None);
+
+        await _allocations.Received(1).AddAsync(
+            Arg.Is<DormAllocation>(a => a.UserId == upgraderId && a.DormitoryId == dormXId),
+            Arg.Any<CancellationToken>());
+        await _allocations.DidNotReceive().AddAsync(
+            Arg.Is<DormAllocation>(a => a.UserId == newcomerId),
+            Arg.Any<CancellationToken>());
+        await _publisher.Received(1).Publish(
+            Arg.Is<AllocationReplacedEvent>(e => e.UserId == upgraderId && e.OldDormId == dormYId),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_SpotFreedByUpgrade_ServedToLowerCandidateInSameRound()
+    {
+        var dormXId = Guid.NewGuid();
+        var dormYId = Guid.NewGuid();
+        var facultyId = Guid.NewGuid();
+        var upgraderId = Guid.NewGuid();
+        var newcomerId = Guid.NewGuid();
+
+        var (upUser, upRecord, upActive, upRequest) = CreateUpgrader(
+            upgraderId, facultyId, Gender.Male, 20, "M002", dormYId, [dormXId]);
+        // Newcomer wants exactly the dorm the upgrader is leaving
+        var (newUser, newRecord, newPref) = CreateStudent(newcomerId, facultyId, Gender.Male, 10, "M001", dormYId, 1);
+
+        _periods.FindByIdAsync(_periodId, Arg.Any<CancellationToken>()).Returns(AllocatingPeriod());
+        _records.GetByPeriodAsync(_periodId, Arg.Any<CancellationToken>()).Returns(new List<StudentRecord> { newRecord });
+        _records.GetByPeriodAndUsersAsync(_periodId, Arg.Any<List<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<StudentRecord> { upRecord });
+        _users.GetByIdsAsync(Arg.Any<List<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<User> { upUser, newUser });
+        _preferences.GetByPeriodAndUsersAsync(_periodId, Arg.Any<List<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<DormPreference> { newPref });
+        _upgradeRequests.GetActiveForPeriodAsync(_periodId, Arg.Any<CancellationToken>())
+            .Returns(new List<UpgradeRequest> { upRequest });
+        _allocations.GetActiveByUsersAndPeriodAsync(Arg.Any<List<Guid>>(), _periodId, Arg.Any<CancellationToken>())
+            .Returns(new List<DormAllocation> { upActive });
+        _allocations.FindActiveByUserAndPeriodAsync(newcomerId, _periodId, Arg.Any<CancellationToken>())
+            .Returns((DormAllocation?)null);
+        _allocations.HasTerminalForUserAndPeriodAsync(newcomerId, _periodId, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        _allocations.GetAvailableCapacityAsync(dormXId, facultyId, Gender.Male, _periodId, Arg.Any<CancellationToken>())
+            .Returns(1);
+        // Dorm Y is full while the upgrader still holds it, then frees up after the move:
+        // the second pass of the same round serves the newcomer.
+        _allocations.GetAvailableCapacityAsync(dormYId, facultyId, Gender.Male, _periodId, Arg.Any<CancellationToken>())
+            .Returns(0, 1);
+
+        await Create().Handle(new RunAllocationRoundCommand(_periodId, 2), CancellationToken.None);
+
+        await _allocations.Received(1).AddAsync(
+            Arg.Is<DormAllocation>(a => a.UserId == upgraderId && a.DormitoryId == dormXId),
+            Arg.Any<CancellationToken>());
+        await _allocations.Received(1).AddAsync(
+            Arg.Is<DormAllocation>(a => a.UserId == newcomerId && a.DormitoryId == dormYId),
+            Arg.Any<CancellationToken>());
+        await _publisher.Received(1).Publish(
+            Arg.Is<AllocationCreatedEvent>(e => e.UserId == newcomerId && e.DormitoryId == dormYId),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_TiedPointsAcrossKinds_EarlierEntryWins()
+    {
+        var dormXId = Guid.NewGuid();
+        var dormYId = Guid.NewGuid();
+        var facultyId = Guid.NewGuid();
+        var upgraderId = Guid.NewGuid();
+        var newcomerId = Guid.NewGuid();
+
+        var earlier = new DateTime(2026, 9, 1, 10, 0, 0, DateTimeKind.Utc);
+        var later = new DateTime(2026, 9, 1, 11, 0, 0, DateTimeKind.Utc);
+
+        // Same points; the upgrade request was filed before the newcomer submitted preferences
+        var (upUser, upRecord, upActive, upRequest) = CreateUpgrader(
+            upgraderId, facultyId, Gender.Male, 10, "M002", dormYId, [dormXId], earlier);
+        var (newUser, newRecord, newPref) = CreateStudent(
+            newcomerId, facultyId, Gender.Male, 10, "M001", dormXId, 1, later);
+
+        _periods.FindByIdAsync(_periodId, Arg.Any<CancellationToken>()).Returns(AllocatingPeriod());
+        _records.GetByPeriodAsync(_periodId, Arg.Any<CancellationToken>()).Returns(new List<StudentRecord> { newRecord });
+        _records.GetByPeriodAndUsersAsync(_periodId, Arg.Any<List<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<StudentRecord> { upRecord });
+        _users.GetByIdsAsync(Arg.Any<List<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<User> { upUser, newUser });
+        _preferences.GetByPeriodAndUsersAsync(_periodId, Arg.Any<List<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<DormPreference> { newPref });
+        _upgradeRequests.GetActiveForPeriodAsync(_periodId, Arg.Any<CancellationToken>())
+            .Returns(new List<UpgradeRequest> { upRequest });
+        _allocations.GetActiveByUsersAndPeriodAsync(Arg.Any<List<Guid>>(), _periodId, Arg.Any<CancellationToken>())
+            .Returns(new List<DormAllocation> { upActive });
+        _allocations.FindActiveByUserAndPeriodAsync(newcomerId, _periodId, Arg.Any<CancellationToken>())
+            .Returns((DormAllocation?)null);
+        _allocations.HasTerminalForUserAndPeriodAsync(newcomerId, _periodId, Arg.Any<CancellationToken>())
+            .Returns(false);
+
+        _allocations.GetAvailableCapacityAsync(dormXId, facultyId, Gender.Male, _periodId, Arg.Any<CancellationToken>())
+            .Returns(1, 0);
+
+        await Create().Handle(new RunAllocationRoundCommand(_periodId, 2), CancellationToken.None);
+
+        await _allocations.Received(1).AddAsync(
+            Arg.Is<DormAllocation>(a => a.UserId == upgraderId && a.DormitoryId == dormXId),
+            Arg.Any<CancellationToken>());
+        await _allocations.DidNotReceive().AddAsync(
+            Arg.Is<DormAllocation>(a => a.UserId == newcomerId),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_UpgraderTargetsFull_RequestStaysActive()
+    {
+        var dormXId = Guid.NewGuid();
+        var dormYId = Guid.NewGuid();
+        var facultyId = Guid.NewGuid();
+        var upgraderId = Guid.NewGuid();
+
+        var (upUser, upRecord, upActive, upRequest) = CreateUpgrader(
+            upgraderId, facultyId, Gender.Male, 15, "M001", dormYId, [dormXId]);
+
+        _periods.FindByIdAsync(_periodId, Arg.Any<CancellationToken>()).Returns(AllocatingPeriod());
+        _records.GetByPeriodAsync(_periodId, Arg.Any<CancellationToken>()).Returns(new List<StudentRecord>());
+        _records.GetByPeriodAndUsersAsync(_periodId, Arg.Any<List<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<StudentRecord> { upRecord });
+        _users.GetByIdsAsync(Arg.Any<List<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<User> { upUser });
+        _upgradeRequests.GetActiveForPeriodAsync(_periodId, Arg.Any<CancellationToken>())
+            .Returns(new List<UpgradeRequest> { upRequest });
+        _allocations.GetActiveByUsersAndPeriodAsync(Arg.Any<List<Guid>>(), _periodId, Arg.Any<CancellationToken>())
+            .Returns(new List<DormAllocation> { upActive });
+
+        _allocations.GetAvailableCapacityAsync(dormXId, facultyId, Gender.Male, _periodId, Arg.Any<CancellationToken>())
+            .Returns(0);
+
+        await Create().Handle(new RunAllocationRoundCommand(_periodId, 2), CancellationToken.None);
+
+        upRequest.IsActive.Should().BeTrue();
+        upActive.Status.Should().Be(AllocationStatus.Accepted);
+        await _allocations.DidNotReceive().AddAsync(Arg.Any<DormAllocation>(), Arg.Any<CancellationToken>());
+        await _publisher.DidNotReceive().Publish(Arg.Any<AllocationReplacedEvent>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Handle_UpgraderServed_OldReplacedNewAcceptedRequestFulfilled()
+    {
+        var dormXId = Guid.NewGuid();
+        var dormYId = Guid.NewGuid();
+        var facultyId = Guid.NewGuid();
+        var upgraderId = Guid.NewGuid();
+        const int round = 3;
+
+        var (upUser, upRecord, upActive, upRequest) = CreateUpgrader(
+            upgraderId, facultyId, Gender.Male, 15, "M001", dormYId, [dormXId]);
+
+        _periods.FindByIdAsync(_periodId, Arg.Any<CancellationToken>()).Returns(AllocatingPeriod());
+        _records.GetByPeriodAsync(_periodId, Arg.Any<CancellationToken>()).Returns(new List<StudentRecord>());
+        _records.GetByPeriodAndUsersAsync(_periodId, Arg.Any<List<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<StudentRecord> { upRecord });
+        _users.GetByIdsAsync(Arg.Any<List<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns(new List<User> { upUser });
+        _upgradeRequests.GetActiveForPeriodAsync(_periodId, Arg.Any<CancellationToken>())
+            .Returns(new List<UpgradeRequest> { upRequest });
+        _allocations.GetActiveByUsersAndPeriodAsync(Arg.Any<List<Guid>>(), _periodId, Arg.Any<CancellationToken>())
+            .Returns(new List<DormAllocation> { upActive });
+
+        _allocations.GetAvailableCapacityAsync(dormXId, facultyId, Gender.Male, _periodId, Arg.Any<CancellationToken>())
+            .Returns(1);
+
+        await Create().Handle(new RunAllocationRoundCommand(_periodId, round), CancellationToken.None);
+
+        upActive.Status.Should().Be(AllocationStatus.Replaced);
+        upRequest.IsActive.Should().BeFalse();
+        await _allocations.Received(1).AddAsync(
+            Arg.Is<DormAllocation>(a =>
+                a.UserId == upgraderId &&
+                a.DormitoryId == dormXId &&
+                a.Status == AllocationStatus.Accepted &&
+                a.Round == round),
+            Arg.Any<CancellationToken>());
+        await _upgradeRequests.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _publisher.Received(1).Publish(
+            Arg.Is<AllocationReplacedEvent>(e => e.UserId == upgraderId && e.OldDormId == dormYId),
             Arg.Any<CancellationToken>());
     }
 }

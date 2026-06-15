@@ -1,8 +1,8 @@
 namespace Aura.Application.Common.Interfaces;
 
-// AI seam: v1 = NullCompatibilityScorer (returns empty list).
-// KAN-86 Spec 4 swaps the registration to MultiSignalCompatibilityScorer in Aura.Infrastructure
-// without touching any call site, DTO, or frontend.
+// AI seam. Live implementation: HttpCompatibilityScorer (Aura.Infrastructure), which calls the
+// Python AI service. NullCompatibilityScorer is the test double used by integration tests.
+// The chosen implementation is invisible to call sites, the DTO, and the frontend.
 public interface ICompatibilityScorer
 {
     Task<List<CompatibilityScoreDto>> ScoreCandidatesAsync(

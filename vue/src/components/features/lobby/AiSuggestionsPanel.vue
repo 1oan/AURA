@@ -24,10 +24,10 @@ const invitingId = ref<string | null>(null)
 const fetched = ref(false)
 
 const SIGNALS = [
-  { label: 'Lifestyle', weight: '40%' },
+  { label: 'Lifestyle', weight: '45%' },
   { label: 'Personality', weight: '25%' },
-  { label: 'Music', weight: '20%' },
-  { label: 'Interests', weight: '15%' },
+  { label: 'Interests', weight: '20%' },
+  { label: 'Music', weight: '10%' },
 ]
 
 async function toggle() {
