@@ -56,29 +56,7 @@ public class SpotifyClient(HttpClient httpClient, IOptions<SpotifySettings> opti
             .Select(g => g.Key)
             .ToArray() ?? Array.Empty<string>();
 
-        // Audio features: optional enrichment. If the request fails, return null aggregates rather than crash.
-        decimal? avgEnergy = null, avgValence = null, avgDanceability = null;
-        if (topTracks?.Items?.Length > 0)
-        {
-            var ids = string.Join(",", topTracks.Items.Where(t => !string.IsNullOrEmpty(t.Id)).Select(t => t.Id));
-            try
-            {
-                var features = await GetTopAsync<AudioFeaturesPayload>(
-                    $"https://api.spotify.com/v1/audio-features?ids={ids}", accessToken, cancellationToken);
-                if (features?.AudioFeatures?.Length > 0)
-                {
-                    avgEnergy = (decimal)features.AudioFeatures.Average(f => f.Energy);
-                    avgValence = (decimal)features.AudioFeatures.Average(f => f.Valence);
-                    avgDanceability = (decimal)features.AudioFeatures.Average(f => f.Danceability);
-                }
-            }
-            catch (HttpRequestException)
-            {
-                // Audio features are best-effort. Snapshot is still useful without them.
-            }
-        }
-
-        return new SpotifyUserSnapshot(artists, tracks, genres, avgEnergy, avgValence, avgDanceability);
+        return new SpotifyUserSnapshot(artists, tracks, genres);
     }
 
     private async Task<T?> GetTopAsync<T>(string url, string accessToken, CancellationToken cancellationToken)
@@ -100,11 +78,6 @@ public class SpotifyClient(HttpClient httpClient, IOptions<SpotifySettings> opti
     private sealed class ArtistsPayload { public ArtistItem[]? Items { get; init; } }
     private sealed class ArtistItem { public string? Name { get; init; } public string[]? Genres { get; init; } }
     private sealed class TracksPayload { public TrackItem[]? Items { get; init; } }
-    private sealed class TrackItem { public string? Id { get; init; } public string? Name { get; init; } public TrackArtist[]? Artists { get; init; } }
+    private sealed class TrackItem { public string? Name { get; init; } public TrackArtist[]? Artists { get; init; } }
     private sealed class TrackArtist { public string? Name { get; init; } }
-    private sealed class AudioFeaturesPayload
-    {
-        [JsonPropertyName("audio_features")] public AudioFeatureItem[]? AudioFeatures { get; init; }
-    }
-    private sealed class AudioFeatureItem { public double Energy { get; init; } public double Valence { get; init; } public double Danceability { get; init; } }
 }

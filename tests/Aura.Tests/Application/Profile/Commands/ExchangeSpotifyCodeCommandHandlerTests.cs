@@ -24,6 +24,7 @@ public class ExchangeSpotifyCodeCommandHandlerTests
     private readonly IStudentEmbeddingRepository _embeddings = Substitute.For<IStudentEmbeddingRepository>();
     private readonly ISpotifySnapshotRepository _snapshots = Substitute.For<ISpotifySnapshotRepository>();
     private readonly ISpotifyClient _spotifyClient = Substitute.For<ISpotifyClient>();
+    private readonly ITextEmbedder _embedder = Substitute.For<ITextEmbedder>();
     private readonly Guid _userId = Guid.NewGuid();
 
     public ExchangeSpotifyCodeCommandHandlerTests()
@@ -35,7 +36,7 @@ public class ExchangeSpotifyCodeCommandHandlerTests
     }
 
     private ExchangeSpotifyCodeCommandHandler Create() =>
-        new(_protectionProvider, _profiles, _embeddings, _snapshots, _spotifyClient);
+        new(_protectionProvider, _profiles, _embeddings, _snapshots, _spotifyClient, _embedder);
 
     private static string EncodeState(string raw) =>
         WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(raw));
@@ -48,10 +49,9 @@ public class ExchangeSpotifyCodeCommandHandlerTests
         _spotifyClient.ExchangeCodeAsync("code-abc", "https://r/", Arg.Any<CancellationToken>())
             .Returns(new SpotifyTokenResponse("access-1", "refresh-1", 3600, DefaultScopes));
         _spotifyClient.FetchUserSnapshotAsync("access-1", Arg.Any<CancellationToken>())
-            .Returns(new SpotifyUserSnapshot(
-                SampleArtists, SampleTracks, SampleGenres,
-                0.5m, 0.4m, 0.5m));
+            .Returns(new SpotifyUserSnapshot(SampleArtists, SampleTracks, SampleGenres));
         _profiles.FindByUserIdAsync(_userId, Arg.Any<CancellationToken>()).Returns((StudentProfile?)null);
+        _embedder.EmbedAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new float[384]);
 
         await Create().Handle(
             new ExchangeSpotifyCodeCommand("code-abc", "https://r/", EncodeState("opaque-state")),
@@ -59,6 +59,9 @@ public class ExchangeSpotifyCodeCommandHandlerTests
 
         await _profiles.Received(1).AddAsync(
             Arg.Is<StudentProfile>(p => p.UserId == _userId && p.SpotifyConnected),
+            Arg.Any<CancellationToken>());
+        await _embeddings.Received(1).AddAsync(
+            Arg.Is<StudentEmbedding>(e => e.UserId == _userId),
             Arg.Any<CancellationToken>());
         await _snapshots.Received(1).AddAsync(
             Arg.Is<SpotifySnapshot>(s => s.UserId == _userId && s.TopArtists.Length == 1),

@@ -7,7 +7,7 @@ from pgvector.asyncpg import register_vector
 from sentence_transformers import SentenceTransformer
 
 from app.config import settings
-from app.routers import health
+from app.routers import embed, health, score
 
 
 @asynccontextmanager
@@ -36,3 +36,5 @@ app = FastAPI(
 )
 
 app.include_router(health.router)
+app.include_router(embed.router)
+app.include_router(score.router)

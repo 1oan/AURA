@@ -10,16 +10,12 @@ public class SpotifySnapshot
     public string[] TopArtists { get; private set; } = Array.Empty<string>();
     public string[] TopTracks { get; private set; } = Array.Empty<string>();
     public string[] TopGenres { get; private set; } = Array.Empty<string>();
-    public decimal? AvgEnergy { get; private set; }
-    public decimal? AvgValence { get; private set; }
-    public decimal? AvgDanceability { get; private set; }
 
     private SpotifySnapshot() { }
 
     public static SpotifySnapshot Create(
         Guid userId,
-        string[] topArtists, string[] topTracks, string[] topGenres,
-        decimal? avgEnergy, decimal? avgValence, decimal? avgDanceability)
+        string[] topArtists, string[] topTracks, string[] topGenres)
     {
         if (userId == Guid.Empty)
             throw new DomainException("User id is required.");
@@ -35,9 +31,6 @@ public class SpotifySnapshot
             TopArtists = topArtists,
             TopTracks = topTracks,
             TopGenres = topGenres,
-            AvgEnergy = avgEnergy,
-            AvgValence = avgValence,
-            AvgDanceability = avgDanceability,
         };
     }
 }

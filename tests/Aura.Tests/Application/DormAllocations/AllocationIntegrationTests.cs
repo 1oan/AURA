@@ -1,9 +1,7 @@
-using Aura.Application.Common.Events;
 using Aura.Application.Common.Interfaces;
 using Aura.Application.DormAllocations.Commands.AcceptAllocation;
 using Aura.Application.DormAllocations.Commands.DeclineAllocation;
 using Aura.Application.DormAllocations.Commands.RunAllocationRound;
-using Aura.Application.DormAllocations.Events;
 using Aura.Application.UpgradeRequests.Commands.SubmitUpgradeRequest;
 using Aura.Domain.Entities;
 using Aura.Domain.Enums;
@@ -52,13 +50,11 @@ public class AllocationIntegrationTests : IAsyncLifetime
         services.AddScoped<IRoomAssignmentRepository, RoomAssignmentRepository>();
         services.AddScoped<ICurrentUserService>(_ => Substitute.For<ICurrentUserService>());
         services.AddScoped<IEmailService>(_ => Substitute.For<IEmailService>());
-        services.AddScoped<Aura.Application.UpgradeRequests.Services.IUpgradeFulfillmentService,
-            Aura.Application.UpgradeRequests.Services.UpgradeFulfillmentService>();
 
         services.AddMediatR(cfg =>
         {
             cfg.RegisterServicesFromAssemblyContaining<RunAllocationRoundCommand>();
-            // CapacityFreedNotificationHandler + 4 email handlers are in the same Application assembly — picked up automatically
+            // The email handlers live in the same Application assembly — picked up automatically
         });
 
         _sp = services.BuildServiceProvider();
@@ -75,7 +71,7 @@ public class AllocationIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task FullRound_WithDecline_TriggersAutoUpgrade()
+    public async Task FullRound_WithDecline_NextRoundUpgradesByMerit()
     {
         Guid periodId, dormAId, dormBId, user1Id, user2Id;
 
@@ -171,7 +167,9 @@ public class AllocationIntegrationTests : IAsyncLifetime
             allocations.Single(a => a.UserId == user2Id).DormitoryId.Should().Be(dormBId);
         }
 
-        // ACT — user-2 submits an upgrade request for dorm A; user-1 declines their allocation
+        // ACT — user-2 submits an upgrade request for dorm A; user-1 declines their allocation.
+        // Under the unified merit queue, nothing happens instantly: the upgrade is resolved
+        // by the next round, where user-2 competes on points.
         await using (var scope = _sp.CreateAsyncScope())
         {
             var ctx = scope.ServiceProvider.GetRequiredService<AuraDbContext>();
@@ -182,10 +180,12 @@ public class AllocationIntegrationTests : IAsyncLifetime
             var u1Alloc = await ctx.DormAllocations.FirstAsync(a => a.UserId == user1Id);
             u1Alloc.Decline();
             await ctx.SaveChangesAsync();
+        }
 
-            // Publishing the event triggers CapacityFreedNotificationHandler which auto-upgrades user-2
-            var publisher = scope.ServiceProvider.GetRequiredService<IPublisher>();
-            await publisher.Publish(new AllocationDeclinedEvent(u1Alloc.Id, user1Id, dormAId, periodId));
+        await using (var scope = _sp.CreateAsyncScope())
+        {
+            var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+            await sender.Send(new RunAllocationRoundCommand(periodId, 2));
         }
 
         // ASSERT — user-2 was upgraded: old dorm-B allocation is Replaced, new dorm-A allocation is Accepted
@@ -317,6 +317,13 @@ public class AllocationIntegrationTests : IAsyncLifetime
 
             var sender = scope.ServiceProvider.GetRequiredService<ISender>();
             await sender.Send(new DeclineAllocationCommand(user2AllocId));
+        }
+
+        // The freed spot is picked up by the next round, where the upgrade request competes by points.
+        await using (var scope = _sp.CreateAsyncScope())
+        {
+            var sender = scope.ServiceProvider.GetRequiredService<ISender>();
+            await sender.Send(new RunAllocationRoundCommand(periodId, 2));
         }
 
         await using (var scope = _sp.CreateAsyncScope())

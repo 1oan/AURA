@@ -31,6 +31,12 @@ export interface SpotifyDto {
   scopes: string[]
 }
 
+export interface ArchetypeDto {
+  key: string
+  name: string
+  description: string
+}
+
 export interface ProfileDto {
   completenessPercent: number
   hasLifestyleData: boolean
@@ -38,6 +44,7 @@ export interface ProfileDto {
   tipi: TipiDto | null
   interests: InterestsDto
   spotify: SpotifyDto
+  archetype: ArchetypeDto | null
 }
 
 export interface SubmitLifestyleRequest {

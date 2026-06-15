@@ -66,3 +66,9 @@ TestResults/
 docs/
 .claude/
 .superpowers/
+
+# C# Dev Kit language-service cache (regenerated automatically)
+*.lscache
+
+# Clustering experiments: datele mari rămân locale (sursa în README), figurile se versionează
+ai-service/experiments/clustering/data/

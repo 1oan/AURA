@@ -1,7 +1,4 @@
 using Aura.Application.Common.Behaviors;
-using Aura.Application.Common.Interfaces;
-using Aura.Application.Compatibility;
-using Aura.Application.UpgradeRequests.Services;
 using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,8 +15,6 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(assembly);
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
 
-        services.AddScoped<IUpgradeFulfillmentService, UpgradeFulfillmentService>();
-        services.AddScoped<ICompatibilityScorer, NullCompatibilityScorer>();
 
         return services;
     }

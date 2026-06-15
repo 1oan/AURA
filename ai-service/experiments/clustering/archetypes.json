@@ -1,0 +1,62 @@
+{
+  "traits": [
+    "extraversion",
+    "agreeableness",
+    "conscientiousness",
+    "emotional_stability",
+    "openness"
+  ],
+  "global_mean": [
+    0.6723,
+    0.6968,
+    0.702,
+    0.4256,
+    0.7339
+  ],
+  "archetypes": [
+    {
+      "name": "Retras + Organizat",
+      "size": 83369,
+      "centroid": [
+        0.6078,
+        0.7168,
+        0.751,
+        0.4257,
+        0.6902
+      ]
+    },
+    {
+      "name": "Retras + Sensibil",
+      "size": 60918,
+      "centroid": [
+        0.5649,
+        0.6617,
+        0.6059,
+        0.2643,
+        0.7248
+      ]
+    },
+    {
+      "name": "Sociabil + Spontan",
+      "size": 83339,
+      "centroid": [
+        0.7398,
+        0.6581,
+        0.6365,
+        0.4164,
+        0.7608
+      ]
+    },
+    {
+      "name": "Organizat + Calm",
+      "size": 79687,
+      "centroid": [
+        0.7514,
+        0.7432,
+        0.7925,
+        0.5583,
+        0.7588
+      ]
+    }
+  ]
+}
